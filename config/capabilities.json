@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "updated_at": "2026-11-24T11:01:02.604Z",
+  "web_page_reader": {
+    "enabled": true
+  },
+  "identity_injection": {
+    "enabled": true
+  },
+  "friend_list_tool": {
+    "enabled": true
+  },
+  "web_search_tool": {
+    "enabled": true
+  },
+  "memory_retrieval": {
+    "enabled": true
+  },
+  "memory_smart_write": {
+    "enabled": true
+  },
+  "memory_forgetting": {
+    "enabled": true
+  },
+  "image_gen": {
+    "enabled": true
+  }
+}

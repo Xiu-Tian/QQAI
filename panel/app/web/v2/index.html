@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QQAI Control · 原型</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.4c-2.8 0-4.7 2.3-4.7 5.3 0 .5-.1.9-.4 1.3-1.2 1.5-2.1 3.2-2.1 5.7 0 4.2 2.6 7 7.2 7s7.2-2.8 7.2-7c0-2.5-.9-4.2-2.1-5.7-.3-.4-.4-.8-.4-1.3 0-3-1.9-5.3-4.7-5.3Z' fill='%231b6c80'/%3E%3Cellipse cx='12' cy='15.6' rx='4.1' ry='4.9' fill='%23fff'/%3E%3Ccircle cx='10.5' cy='8.2' r='1.15' fill='%23fff'/%3E%3Ccircle cx='13.5' cy='8.2' r='1.15' fill='%23fff'/%3E%3Cpath d='M11.1 10.1c.36 1 1.44 1 1.8 0 .16-.4-.1-.6-.5-.6h-.8c-.4 0-.66.2-.5.6Z' fill='%23a86f0c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/fonts/fonts.css?v=20261125a">
+<link rel="stylesheet" href="assets/app.css?v=20261125a">
+<script>
+  // 主题在首屏前就定好，避免白闪；?theme=dark 可强制
+  (function () {
+    var q = new URLSearchParams(location.search).get("theme");
+    var saved = q || localStorage.getItem("qqai-theme") || "light";
+    document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+  })();
+  // 强制紧凑模式：部分手机浏览器的「桌面模式 / 极速内核」会无视 viewport 标签，
+  // 用 980px 宽视口渲染导致双栏挤压、文字被字体放大机制撑出格子。
+  // 触屏 + 无 hover + 视口比真实屏幕宽 → 判定为这种情况，挂 html.compact 强制单栏。
+  (function () {
+    function judge() {
+      try {
+        var coarse = matchMedia("(pointer: coarse)").matches;
+        var noHover = matchMedia("(hover: none)").matches;
+        var narrowScreen = Math.min(screen.width, screen.height) <= 560;
+        var wideLayout = document.documentElement.clientWidth > 720 || window.innerWidth > 720;
+        document.documentElement.classList.toggle("compact", coarse && noHover && narrowScreen && wideLayout);
+      } catch (e) {}
+    }
+    judge();
+    addEventListener("resize", judge);
+  })();
+</script>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v6M15 3v6M6 9h12v3a6 6 0 0 1-12 0zM12 18v3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.6-3.6 3.5-5.6 7.2-5.6s6.6 2 7.2 5.6"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.2" ry="3"/><path d="M4.8 6v6c0 1.7 3.2 3 7.2 3s7.2-1.3 7.2-3V6M4.8 12v6c0 1.7 3.2 3 7.2 3s7.2-1.3 7.2-3v-6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 5h15v10.5H10L6 19v-3.5H4.5z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 15h4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v6c0 4-3 7-7 8.5C8 19 5 16 5 12V6z"/><path d="m9.2 11.8 2 2 3.6-2.8"/></symbol>
+  <symbol id="i-qzone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16-2.5-2.4-2.5-13.6 0-16Z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-9.4A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4.5" y="7.5" width="15" height="11" rx="2.4"/><path d="M12 4v3.5M9 12.5h.01M15 12.5h.01M9.5 15.5h5"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="1.6"/><path d="M9 20h6M12 16v4"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 20h2M20 14v2"/></symbol>
+  <symbol id="i-logs" viewBox="0 0 24 24"><path d="M5 6h14M5 10h14M5 14h9M5 18h6"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="6" rx="1.6"/><rect x="3.5" y="13.5" width="17" height="5" rx="1.6"/><path d="M7 8.5h.01M7 16h.01"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="3.5"/><path d="M12 12h8M17 12v3M20 12v2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 4.5V9h-4.4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2.4c-2.8 0-4.7 2.3-4.7 5.3 0 .5-.1.9-.4 1.3-1.2 1.5-2.1 3.2-2.1 5.7 0 4.2 2.6 7 7.2 7s7.2-2.8 7.2-7c0-2.5-.9-4.2-2.1-5.7-.3-.4-.4-.8-.4-1.3 0-3-1.9-5.3-4.7-5.3Z" fill="currentColor"/>
+        <ellipse cx="12" cy="15.6" rx="4.1" ry="4.9" fill="#fff"/>
+        <circle cx="10.5" cy="8.2" r="1.15" fill="#fff"/>
+        <circle cx="13.5" cy="8.2" r="1.15" fill="#fff"/>
+        <path d="M11.1 10.1c.36 1 1.44 1 1.8 0 .16-.4-.1-.6-.5-.6h-.8c-.4 0-.66.2-.5.6Z" fill="#a86f0c"/>
+      </svg>
+      <div>
+        <div class="brand-name">QQAI Control</div>
+        <div class="brand-scope">自建 · 本地部署</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav" aria-label="主导航"></nav>
+    <div class="sidebar-foot">
+      <div><b>管理员</b> <span class="mono">__ADMIN_QQ__</span></div>
+      <div><b>面板</b> <span class="mono">127.0.0.1:18990</span></div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="frame">
+    <header class="topbar">
+      <button class="icon-btn menu-toggle" id="menuBtn" aria-label="打开导航"> <svg><use href="#i-menu"></use></svg></button>
+      <span class="chip" id="chipTunnel"><i class="dot"></i>隧道检测中</span>
+      <span class="chip svc-chip" id="chipServices">服务读取中</span>
+      <span class="spacer"></span>
+      <span class="stamp" id="stamp">数据读取中…</span>
+      <button class="icon-btn" id="themeBtn" aria-label="切换深色 / 浅色主题" title="切换深色 / 浅色主题"><svg><use href="#i-moon"></use></svg></button>
+      <button class="icon-btn" data-do="refresh" aria-label="刷新数据"><svg><use href="#i-refresh"></use></svg></button>
+      <span class="chip"><strong>__ADMIN_QQ__</strong></span>
+    </header>
+
+    <main class="sheet" id="sheet">
+      <div class="canvas" id="view"></div>
+    </main>
+  </div>
+</div>
+
+<script src="assets/charts.js?v=20261125a"></script>
+<script src="assets/live.js?v=20261125a"></script>
+<script src="assets/actions.js?v=20261125a"></script>
+<script src="assets/data.js?v=20261125a"></script>
+<script src="assets/views.js?v=20261125a"></script>
+<script>
+(function () {
+  const nav = document.getElementById("nav");
+  const view = document.getElementById("view");
+  const sheet = document.getElementById("sheet");
+  const sidebar = document.getElementById("sidebar");
+  const scrim = document.getElementById("scrim");
+
+  // 导航：分组标签用小写句首，计数只出现在需要处理的队列上
+  nav.innerHTML = window.QQAI_NAV.map((g) => `
+    <div class="nav-group">${g.group}</div>
+    ${g.items.map((it) => `
+      <button class="nav-item" data-view="${it.id}"${it.href ? ` data-href="${it.href}"` : ""}>
+        <svg aria-hidden="true"><use href="#i-${it.icon}"></use></svg>
+        <span>${it.label}</span>
+        ${it.count ? `<span class="nav-count" aria-label="${it.count} 条待处理">${it.count}</span>` : ""}
+      </button>`).join("")}
+  `).join("");
+
+  let current = "overview";
+
+  // 顶栏那几行状态跟着实时数据走
+  function paintLive() {
+    const D = window.QQAI;
+    const stampEl = document.getElementById("stamp");
+    if (stampEl) stampEl.textContent = (window.QQAILIVE && window.QQAILIVE.lastError ? "部分接口失败 · " : "数据 ") + D.asOf;
+    const t = document.getElementById("chipTunnel");
+    if (t && D.tunnel) {
+      const ok = D.tunnel.state === "正常";
+      t.innerHTML = `<i class="dot${ok ? "" : " warn"}"></i>隧道${ok ? "正常" : "异常"} · <strong>${D.tunnel.latency || 0} ms</strong>`;
+    }
+    const s = document.getElementById("chipServices");
+    if (s && D.services) {
+      s.innerHTML = D.services.map((x) => `${x.name} <strong>${x.latency}</strong>`).join(" · ");
+    }
+  }
+
+  function go(id, push, keepScroll) {
+    const v = window.QQAI_VIEWS[id] || window.QQAI_VIEWS.overview;
+    current = window.QQAI_VIEWS[id] ? id : "overview";
+    view.innerHTML = v.render();
+    if (v.chart) { try { v.chart(view); } catch (e) { console.warn("chart", id, e); } }
+    paintLive();
+    nav.querySelectorAll(".nav-item").forEach((b) => {
+      if (b.dataset.view === id) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+    if (!keepScroll) { sheet.scrollTop = 0; window.scrollTo(0, 0); }
+    if (push && location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+    document.title = "QQAI Control · " + (nav.querySelector(`[data-view="${id}"] span`)?.textContent || "");
+    closeMenu();
+  }
+  const rerender = () => go(current, false, true);
+
+  // 页面内的跳转（需要处理里的按钮、卡片链接）
+  document.addEventListener("click", (e) => {
+    const to = e.target.closest("[data-goto]");
+    if (to) { go(to.dataset.goto, true); return; }
+    const navBtn = e.target.closest(".nav-item");
+    if (navBtn) {
+      if (navBtn.dataset.href) { location.href = navBtn.dataset.href; return; }
+      go(navBtn.dataset.view, true); return;
+    }
+
+    // 日志页签
+    const lt = e.target.closest("[data-log-tab]");
+    if (lt) {
+      const L = window.QQAI_LOG || (window.QQAI_LOG = { svc: "astrbot", auto: false, timer: null });
+      if (L.svc !== lt.dataset.logTab) {
+        L.svc = lt.dataset.logTab;
+        rerender();
+        if (window.QQAI_LOG_LOAD) window.QQAI_LOG_LOAD();
+      }
+      return;
+    }
+
+    // 记忆：来源页签 / 标签筛选 / 选中某一条
+    const tab = e.target.closest("[data-mem-tab]");
+    if (tab) { window.QQAI_MEM.tab = tab.dataset.memTab; window.QQAI_MEM.page = 0; rerender(); return; }
+    const tag = e.target.closest("[data-mem-tag]");
+    if (tag) { window.QQAI_MEM.tag = tag.dataset.memTag; window.QQAI_MEM.page = 0; rerender(); return; }
+    const pg = e.target.closest("[data-mem-page]");
+    if (pg) {
+      if (pg.disabled) return;
+      window.QQAI_MEM.page = Math.max(0, (window.QQAI_MEM.page || 0) + (pg.dataset.memPage === "next" ? 1 : -1));
+      rerender();
+      return;
+    }
+    const chk = e.target.closest("[data-mem-check]");
+    if (chk) {
+      const set = window.QQAI_MEM && window.QQAI_MEM.checked;
+      if (set) {
+        if (chk.checked) set.add(chk.dataset.memCheck);
+        else set.delete(chk.dataset.memCheck);
+      }
+      return; // 只勾选，不切换详情、不重画
+    }
+    const row = e.target.closest("[data-mem-row]");
+    if (row) { window.QQAI_MEM.sel = Number(row.dataset.memRow); rerender(); return; }
+
+    // 名片赞：好友名单上下页
+    const lkpg = e.target.closest("[data-like-page]");
+    if (lkpg) {
+      if (lkpg.disabled) return;
+      const base = (window.QQAI_LIKES && window.QQAI_LIKES.page) || 0;
+      window.QQAI_LIKES.page = Math.max(0, base + (lkpg.dataset.likePage === "next" ? 1 : -1));
+      rerender();
+      return;
+    }
+  });
+
+  // 记忆搜索：只重画列表，输入框不丢焦点
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "mem-q") {
+      window.QQAI_MEM.q = e.target.value;
+      window.QQAI_MEM.page = 0;
+      window.QQAI_MEM_LIST(view);   // 只重画列表和页码，输入框不丢焦点
+    }
+  });
+
+  // 手机：导航折成全屏抽屉
+  function openMenu() { sidebar.classList.add("open"); scrim.classList.add("on"); }
+  function closeMenu() { sidebar.classList.remove("open"); scrim.classList.remove("on"); }
+  document.getElementById("menuBtn").addEventListener("click", () => sidebar.classList.contains("open") ? closeMenu() : openMenu());
+  scrim.addEventListener("click", closeMenu);
+
+  // 主题：白 / 黑，记在本地；切换后重画，图表的颜色是从 CSS 变量读的
+  const themeBtn = document.getElementById("themeBtn");
+  function paintThemeBtn() {
+    const dark = document.documentElement.dataset.theme === "dark";
+    themeBtn.querySelector("use").setAttribute("href", dark ? "#i-sun" : "#i-moon");
+    themeBtn.setAttribute("aria-pressed", String(dark));
+  }
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("qqai-theme", next);
+    paintThemeBtn();
+    rerender();
+  });
+  paintThemeBtn();
+
+  // 让写操作层能重画当前页
+  window.QQAI_RERENDER = () => rerender();
+
+  window.addEventListener("hashchange", () => go((location.hash || "#overview").slice(1), false));
+
+  // 启动：先用随包的内置数据画出来（不让人干等），真数据回来再重画一遍
+  (async function boot() {
+    window.QQAI.asOf = "读取中…";   // 先画内置快照，但标题栏老实说还在读
+    go((location.hash || "#overview").slice(1), false);
+    if (!window.QQAILIVE) return;
+    try {
+      await window.QQAILIVE.load();
+      rerender();
+      if (window.QQAIACT && window.QQAILIVE.lastError) window.QQAIACT.toast(window.QQAILIVE.lastError, true);
+    } catch (e) {
+      console.warn("live load failed", e);
+      if (window.QQAIACT) window.QQAIACT.toast("实时数据读取失败：" + (e.message || e), true);
+    }
+    /* 每 60 秒自动刷新一次实时数据；哪路失败下一轮自动补上，不再永远停在内置快照 */
+    setInterval(async () => {
+      try { await window.QQAILIVE.load(); rerender(); } catch (e) {}
+    }, 60000);
+  })();
+})();
+</script>
+</body>
+</html>

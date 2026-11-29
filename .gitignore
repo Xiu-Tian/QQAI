@@ -1,0 +1,27 @@
+# ---- 运行时数据（部署后才有，不进仓库）----
+astrbot/data/
+panel/data/
+panel/bugs.json*
+panel/maintenance.json
+snowluma/qq/
+qq-src/
+secrets.env
+persona.install.txt
+*.log
+*.bak
+*.bak.*
+
+# ---- QQ 客户端包（250MB，放 Release，不放仓库）----
+qq/*.tar.gz
+qq/*.deb
+qq/*.sh
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db

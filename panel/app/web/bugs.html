@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>启动器反馈 · Bug 收集</title>
+<style>
+  :root {
+    --bg: #090b0c;
+    --surface: #111517;
+    --surface-2: #151b1d;
+    --line: #242a2d;
+    --line-strong: #343c40;
+    --text: #dde1df;
+    --muted: #7f8986;
+    --faint: #505957;
+    --green: #86a496;
+    --green-dim: #1c2a24;
+    --amber: #a58f6e;
+    --amber-dim: #2a241b;
+    --red: #9b6d6a;
+    --red-dim: #2a1d1d;
+    --blue: #748b9a;
+    --blue-dim: #1b2429;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* ---------- 登录 ---------- */
+  #login {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 360px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 24px;
+  }
+  .card h1 { margin: 0 0 6px; font-size: 17px; font-weight: 600; letter-spacing: .2px; }
+  .card p.sub { margin: 0 0 20px; color: var(--muted); font-size: 12.5px; }
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .field input:focus { border-color: var(--line-strong); }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--text);
+    transition: border-color .15s, background .15s;
+  }
+  .btn:hover { border-color: var(--line-strong); background: #181f21; }
+  .btn.primary { background: var(--green-dim); border-color: #2b3d35; color: #b9cec4; }
+  .btn.primary:hover { background: #22322b; }
+  .btn.block { width: 100%; margin-top: 6px; padding: 11px; }
+  .btn.sm { padding: 5px 10px; font-size: 12.5px; border-radius: 7px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .err { color: var(--red); font-size: 12.5px; min-height: 18px; margin-top: 10px; }
+
+  /* ---------- 主界面 ---------- */
+  #app { display: none; min-height: 100vh; }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 18px;
+    background: rgba(9, 11, 12, .92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  header .brand { font-size: 14.5px; font-weight: 600; letter-spacing: .2px; }
+  header .brand span { color: var(--faint); font-weight: 400; margin-left: 6px; font-size: 12.5px; }
+  header .spacer { flex: 1; }
+  header .who { color: var(--muted); font-size: 12.5px; }
+
+  .wrap { padding: 18px; max-width: 1280px; margin: 0 auto; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 15px;
+  }
+  .stat .k { font-size: 11.5px; color: var(--muted); letter-spacing: .3px; }
+  .stat .v { font-size: 23px; font-weight: 600; margin-top: 4px; letter-spacing: -.4px; }
+  .stat .v.warn { color: var(--amber); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .tabs button {
+    background: none; border: 0; border-radius: 7px;
+    padding: 6px 12px; color: var(--muted); font-size: 13px;
+  }
+  .tabs button.on { background: var(--surface-2); color: var(--text); }
+  .search {
+    flex: 1; min-width: 180px;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 0 12px;
+  }
+  .search input { flex: 1; background: none; border: 0; outline: none; padding: 9px 0; }
+  select.sel {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 10px; outline: none;
+  }
+
+  .list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 92px 78px 92px;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    transition: background .12s;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: var(--surface-2); }
+  .row .t { font-size: 13.5px; line-height: 1.45; word-break: break-word; }
+  .row .t .meta { display: block; color: var(--faint); font-size: 11.5px; margin-top: 3px; }
+  .row .c { text-align: right; font-size: 13px; color: var(--muted); }
+  .row .c b { color: var(--text); font-weight: 600; }
+
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 11.5px; line-height: 1.6; white-space: nowrap;
+  }
+  .pill.new { background: var(--blue-dim); color: #9fb6c2; }
+  .pill.triaged { background: var(--amber-dim); color: #c3ab86; }
+  .pill.fixed { background: var(--green-dim); color: #9dbba9; }
+  .pill.ignored { background: #1a1d1e; color: var(--faint); }
+  .pill.type { background: #1a1f21; color: var(--muted); }
+
+  .empty { padding: 48px 20px; text-align: center; color: var(--faint); font-size: 13px; }
+
+  /* ---------- 详情抽屉 ---------- */
+  #drawer {
+    position: fixed; inset: 0; z-index: 40; display: none;
+    background: rgba(0, 0, 0, .55);
+    backdrop-filter: blur(2px);
+  }
+  #drawer.on { display: block; }
+  .panel {
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: min(720px, 100%);
+    background: var(--bg);
+    border-left: 1px solid var(--line);
+    display: flex; flex-direction: column;
+    animation: slide .18s ease-out;
+  }
+  @keyframes slide { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+  .panel .ph {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+  }
+  .panel .ph h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.5; word-break: break-word; }
+  .panel .ph .hint { color: var(--faint); font-size: 11.5px; margin-top: 5px; }
+  .panel .pb { flex: 1; overflow: auto; padding: 16px 18px 80px; }
+  .panel .pf {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    display: flex; gap: 8px; padding: 12px 18px;
+    background: rgba(9, 11, 12, .96); border-top: 1px solid var(--line);
+  }
+
+  .block { margin-bottom: 18px; }
+  .block > h3 {
+    margin: 0 0 8px; font-size: 12px; font-weight: 600;
+    color: var(--muted); letter-spacing: .4px; text-transform: uppercase;
+  }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 12px; font-size: 12.5px; }
+  .kv dt { color: var(--faint); }
+  .kv dd { margin: 0; color: var(--text); word-break: break-all; }
+  pre.code {
+    margin: 0; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    font-size: 12px; line-height: 1.65; color: #b9c3bf;
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 320px; overflow: auto;
+  }
+  .samplebar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .samplebar button {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 7px; padding: 4px 9px; font-size: 12px; color: var(--muted);
+  }
+  .samplebar button.on { border-color: var(--line-strong); color: var(--text); background: var(--surface-2); }
+  .att { display: flex; gap: 8px; flex-wrap: wrap; }
+  .att a, .att .attfile {
+    display: block; border: 1px solid var(--line); border-radius: 9px;
+    padding: 6px 10px; font-size: 12.5px; background: var(--surface);
+  }
+  .att img { display: block; max-width: 220px; max-height: 150px; border-radius: 7px; }
+  .att .attname { word-break: break-all; }
+  .att .attmeta { display: block; color: var(--faint); font-size: 11px; margin-top: 2px; }
+  .att .attacts { display: flex; gap: 6px; margin-top: 5px; }
+  .att .attacts a, .att .attacts button {
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 6px; padding: 2px 8px; font-size: 11.5px; color: var(--muted);
+  }
+  .att .attacts a:hover, .att .attacts button:hover { color: var(--text); border-color: var(--line-strong); }
+  .att .attprev {
+    flex-basis: 100%; margin-top: 2px;
+  }
+  .att .attprev pre { max-height: 260px; }
+  .empty-att { color: var(--faint); font-size: 12.5px; padding: 4px 0; }
+  textarea.note {
+    width: 100%; min-height: 76px; resize: vertical;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; outline: none;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+    background: var(--surface-2); border: 1px solid var(--line-strong);
+    border-radius: 10px; padding: 9px 16px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60;
+  }
+  .toast.on { opacity: 1; }
+
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .row { grid-template-columns: 1fr 70px; }
+    .row .c.hide-sm, .row .s.hide-sm { display: none; }
+    .panel { width: 100%; border-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <form class="card" id="loginForm" autocomplete="on">
+    <h1>启动器反馈</h1>
+    <p class="sub">登录后查看用户提交的问题与崩溃报告</p>
+    <div class="field">
+      <label for="u">账号</label>
+      <input id="u" name="username" type="text" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label for="p">密码</label>
+      <input id="p" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn primary block" id="loginBtn" type="submit">登录</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="app">
+  <header>
+    <div class="brand">启动器反馈<span>bug report</span></div>
+    <div class="spacer"></div>
+    <div class="who" id="who"></div>
+    <button class="btn sm" id="refreshBtn" type="button">刷新</button>
+    <button class="btn sm" id="logoutBtn" type="button">退出</button>
+  </header>
+
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><div class="k">问题总数</div><div class="v" id="sIssues">-</div></div>
+      <div class="stat"><div class="k">今日新增</div><div class="v" id="sToday">-</div></div>
+      <div class="stat"><div class="k">待处理</div><div class="v warn" id="sOpen">-</div></div>
+      <div class="stat"><div class="k">累计上报</div><div class="v" id="sReports">-</div></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs" id="tabs">
+        <button data-status="all" class="on" type="button">全部</button>
+        <button data-status="new" type="button">待处理</button>
+        <button data-status="triaged" type="button">处理中</button>
+        <button data-status="fixed" type="button">已修复</button>
+        <button data-status="ignored" type="button">已忽略</button>
+      </div>
+      <div class="search">
+        <input id="q" type="search" placeholder="搜索标题 / 指纹 / 报告号">
+      </div>
+      <select class="sel" id="versionSel"><option value="">全部版本</option></select>
+    </div>
+
+    <div class="list" id="list"><div class="empty">加载中…</div></div>
+  </div>
+</div>
+
+<div id="drawer">
+  <div class="panel">
+    <div class="ph">
+      <div style="flex:1">
+        <h2 id="dTitle">-</h2>
+        <div class="hint" id="dHint"></div>
+      </div>
+      <button class="btn sm" id="closeBtn" type="button">关闭</button>
+    </div>
+    <div class="pb" id="dBody"></div>
+    <div class="pf">
+      <button class="btn sm" id="exportBtn" type="button" style="margin-right:auto">导出全部反馈</button>
+      <button class="btn sm" data-set="new" type="button">待处理</button>
+      <button class="btn sm" data-set="triaged" type="button">处理中</button>
+      <button class="btn sm primary" data-set="fixed" type="button">标记已修复</button>
+      <button class="btn sm" data-set="ignored" type="button">忽略</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var state = { status: "all", q: "", version: "", page: 1, list: [], current: null, sample: 0 };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function api(path, options) {
+    options = options || {};
+    var headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+    if (options.action) headers["x-bug-action"] = "1";
+    return fetch(path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        data.__status = res.status;
+        return data;
+      });
+    });
+  }
+
+  function toast(text) {
+    var el = $("toast");
+    el.textContent = text;
+    el.classList.add("on");
+    clearTimeout(el.__t);
+    el.__t = setTimeout(function () { el.classList.remove("on"); }, 2200);
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return "-";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    var pad = function (n) { return n < 10 ? "0" + n : "" + n; };
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+
+  function humanSize(n) {
+    var v = Number(n);
+    if (!isFinite(v) || v < 0) return "-";
+    if (v < 1024) return v + " B";
+    if (v < 1024 * 1024) return (v / 1024).toFixed(1) + " KB";
+    return (v / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function statusText(s) {
+    return { new: "待处理", triaged: "处理中", fixed: "已修复", ignored: "已忽略" }[s] || s;
+  }
+
+  function typeText(t) {
+    return { crash: "崩溃", error: "错误", feedback: "反馈", manual: "手动" }[t] || t;
+  }
+
+  var DEVICE_LABEL = {
+    os: "系统", os_version: "系统版本", arch: "架构", cpu: "处理器",
+    mem: "内存", gpu: "显卡", screen: "分辨率", dotnet: ".NET 版本",
+    webview2: "WebView2", launcher_path: "启动器路径", locale: "区域"
+  };
+  function deviceLabel(k) { return DEVICE_LABEL[k] || k; }
+
+  // ---------- 登录 ----------
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = $("loginBtn");
+    btn.disabled = true;
+    $("loginErr").textContent = "";
+    api("/bugs/api/login", {
+      method: "POST",
+      body: { username: $("u").value.trim(), password: $("p").value },
+    }).then(function (data) {
+      btn.disabled = false;
+      if (data.ok) {
+        enter();
+      } else {
+        $("loginErr").textContent = data.error || "登录失败";
+      }
+    }).catch(function () {
+      btn.disabled = false;
+      $("loginErr").textContent = "网络错误，请重试";
+    });
+  });
+
+  $("logoutBtn").addEventListener("click", function () {
+    api("/bugs/api/logout", { method: "POST" }).then(function () {
+      location.reload();
+    });
+  });
+
+  function enter() {
+    $("login").style.display = "none";
+    $("app").style.display = "block";
+    api("/bugs/api/me").then(function (d) {
+      if (d.ok && d.username) $("who").textContent = d.username;
+    });
+    loadStats();
+    loadList();
+  }
+
+  // ---------- 列表 ----------
+  function loadStats() {
+    api("/bugs/api/stats").then(function (d) {
+      if (!d.ok) return;
+      $("sIssues").textContent = d.issues;
+      $("sToday").textContent = d.today_new;
+      $("sOpen").textContent = d.unresolved;
+      $("sReports").textContent = d.reports;
+      var sel = $("versionSel");
+      var cur = sel.value;
+      sel.innerHTML = "";
+      var opt0 = document.createElement("option");
+      opt0.value = "";
+      opt0.textContent = "全部版本";
+      sel.appendChild(opt0);
+      (d.top_versions || []).forEach(function (v) {
+        var o = document.createElement("option");
+        o.value = v.version;
+        o.textContent = v.version + " (" + v.count + ")";
+        sel.appendChild(o);
+      });
+      sel.value = cur;
+    });
+  }
+
+  function loadList() {
+    var qs = new URLSearchParams();
+    qs.set("status", state.status);
+    qs.set("page", state.page);
+    if (state.q) qs.set("q", state.q);
+    if (state.version) qs.set("version", state.version);
+    api("/bugs/api/issues?" + qs.toString()).then(function (d) {
+      if (d.__status === 401) { location.reload(); return; }
+      if (!d.ok) return;
+      state.list = d.items || [];
+      renderList(d);
+    });
+  }
+
+  function renderList(d) {
+    var box = $("list");
+    box.innerHTML = "";
+    if (!d.items || !d.items.length) {
+      var e = document.createElement("div");
+      e.className = "empty";
+      e.textContent = state.q || state.version ? "没有匹配的问题" : "还没有人提交反馈";
+      box.appendChild(e);
+      return;
+    }
+    d.items.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "row";
+
+      var t = document.createElement("div");
+      t.className = "t";
+      t.textContent = item.title || "(无标题)";
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      var parts = [];
+      parts.push("指纹 " + item.fingerprint);
+      if (item.versions && item.versions.length) parts.push("版本 " + item.versions.join("/"));
+      if (item.clients) parts.push(item.clients + " 台设备");
+      parts.push("最近 " + fmtTime(item.last_seen));
+      meta.textContent = parts.join("  ·  ");
+      t.appendChild(meta);
+
+      var s = document.createElement("div");
+      s.className = "c s";
+      var pill = document.createElement("span");
+      pill.className = "pill " + item.status;
+      pill.textContent = statusText(item.status);
+      s.appendChild(pill);
+
+      var c = document.createElement("div");
+      c.className = "c hide-sm";
+      var b = document.createElement("b");
+      b.textContent = item.count;
+      c.appendChild(b);
+      c.appendChild(document.createTextNode(" 次"));
+
+      var ty = document.createElement("div");
+      ty.className = "c hide-sm";
+      var p2 = document.createElement("span");
+      p2.className = "pill type";
+      p2.textContent = typeText(item.type);
+      ty.appendChild(p2);
+
+      row.appendChild(t);
+      row.appendChild(s);
+      row.appendChild(c);
+      row.appendChild(ty);
+      row.addEventListener("click", function () { openIssue(item.fingerprint); });
+      box.appendChild(row);
+    });
+  }
+
+  $("tabs").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-status]");
+    if (!btn) return;
+    Array.prototype.forEach.call($("tabs").children, function (b) { b.classList.remove("on"); });
+    btn.classList.add("on");
+    state.status = btn.getAttribute("data-status");
+    state.page = 1;
+    loadList();
+  });
+
+  var qTimer = null;
+  $("q").addEventListener("input", function (e) {
+    clearTimeout(qTimer);
+    var v = e.target.value.trim();
+    qTimer = setTimeout(function () {
+      state.q = v;
+      state.page = 1;
+      loadList();
+    }, 260);
+  });
+
+  $("versionSel").addEventListener("change", function (e) {
+    state.version = e.target.value;
+    state.page = 1;
+    loadList();
+  });
+
+  $("refreshBtn").addEventListener("click", function () {
+    loadStats();
+    loadList();
+    toast("已刷新");
+  });
+
+  // ---------- 导出 ----------
+  $("exportBtn").addEventListener("click", function () {
+    if (!state.current || !state.current.issue) { toast("先打开一个 bug"); return; }
+    var fp = state.current.issue.fingerprint;
+    var btn = $("exportBtn");
+    var old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "导出中…";
+    fetch("/bugs/api/export?fingerprint=" + encodeURIComponent(fp), { credentials: "same-origin" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        var cd = r.headers.get("Content-Disposition") || "";
+        var m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+        var name = m ? decodeURIComponent(m[1]) : "bug.md";
+        return r.blob().then(function (b) { return { blob: b, name: name }; });
+      })
+      .then(function (o) {
+        var url = URL.createObjectURL(o.blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = o.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+        toast("已导出 " + o.name);
+      })
+      .catch(function (e) { toast("导出失败：" + (e.message || e)); })
+      .then(function () { btn.disabled = false; btn.textContent = old; });
+  });
+
+  // ---------- 详情 ----------
+  function openIssue(fp) {
+    api("/bugs/api/issue?fingerprint=" + encodeURIComponent(fp)).then(function (d) {
+      if (!d.ok) { toast(d.error || "打不开"); return; }
+      state.current = d;
+      state.sample = 0;
+      renderIssue();
+      $("drawer").classList.add("on");
+    });
+  }
+
+  function kvRow(dl, k, v) {
+    var dt = document.createElement("dt");
+    dt.textContent = k;
+    var dd = document.createElement("dd");
+    dd.textContent = v == null || v === "" ? "-" : String(v);
+    dl.appendChild(dt);
+    dl.appendChild(dd);
+  }
+
+  function block(title) {
+    var wrap = document.createElement("div");
+    wrap.className = "block";
+    var h = document.createElement("h3");
+    h.textContent = title;
+    wrap.appendChild(h);
+    return wrap;
+  }
+
+  function renderIssue() {
+    var d = state.current;
+    if (!d) return;
+    var issue = d.issue;
+    $("dTitle").textContent = issue.title || "(无标题)";
+    $("dHint").textContent =
+      "指纹 " + issue.fingerprint + "  ·  " + issue.count + " 次上报  ·  首次 " +
+      fmtTime(issue.first_seen) + "  最近 " + fmtTime(issue.last_seen);
+
+    var body = $("dBody");
+    body.innerHTML = "";
+
+    // 概览
+    var b1 = block("概览");
+    var dl = document.createElement("dl");
+    dl.className = "kv";
+    kvRow(dl, "状态", statusText(issue.status));
+    kvRow(dl, "类型", typeText(issue.type));
+    kvRow(dl, "来源", issue.app || "-");
+    kvRow(dl, "受影响版本", Object.keys(issue.versions).join(", "));
+    kvRow(dl, "设备数", Object.keys(issue.clients).filter(Boolean).length);
+    b1.appendChild(dl);
+    body.appendChild(b1);
+
+    // 样本切换
+    var samples = d.samples || [];
+    if (!samples.length) return;
+    var idx = Math.min(state.sample, samples.length - 1);
+    var sample = samples[idx];
+
+    if (samples.length > 1) {
+      var sw = block("样本");
+      var bar = document.createElement("div");
+      bar.className = "samplebar";
+      samples.slice(0, 12).forEach(function (s, i) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "v" + (s.app_version || "?") + " · " + fmtTime(s.received_at);
+        if (i === idx) btn.className = "on";
+        btn.addEventListener("click", function () {
+          state.sample = i;
+          renderIssue();
+        });
+        bar.appendChild(btn);
+      });
+      sw.appendChild(bar);
+      body.appendChild(sw);
+    }
+
+    // 用户描述
+    if (sample.detail) {
+      var bd = block("用户描述");
+      var p = document.createElement("pre");
+      p.className = "code";
+      p.textContent = sample.detail;
+      bd.appendChild(p);
+      body.appendChild(bd);
+    }
+
+    // 堆栈
+    var bs = block("堆栈");
+    var pre = document.createElement("pre");
+    pre.className = "code mono";
+    pre.textContent = sample.stack || "（没有堆栈，可能是用户手动反馈）";
+    bs.appendChild(pre);
+    body.appendChild(bs);
+
+    // 日志
+    if (sample.logs) {
+      var bl = block("日志");
+      var pre2 = document.createElement("pre");
+      pre2.className = "code mono";
+      pre2.textContent = sample.logs;
+      bl.appendChild(pre2);
+      body.appendChild(bl);
+    }
+
+    // 设备
+    var b2 = block("设备信息");
+    var dl2 = document.createElement("dl");
+    dl2.className = "kv";
+    var dev = sample.device || {};
+    Object.keys(dev).forEach(function (k) { kvRow(dl2, deviceLabel(k), dev[k]); });
+    kvRow(dl2, "版本", sample.app_version);
+    kvRow(dl2, "渠道", sample.channel);
+    kvRow(dl2, "发生时间", fmtTime(sample.occurred_at));
+    kvRow(dl2, "收到时间", fmtTime(sample.received_at));
+    b2.appendChild(dl2);
+    body.appendChild(b2);
+
+    // 附件
+    var b3 = block("附件");
+    var atts = sample.attachments || [];
+    if (!atts.length) {
+      var none = document.createElement("div");
+      none.className = "empty-att";
+      none.textContent = "本次上报没有附件";
+      b3.appendChild(none);
+    } else {
+      var wrap = document.createElement("div");
+      wrap.className = "att";
+      atts.forEach(function (a, i) {
+        var link = "/bugs/api/file?id=" + encodeURIComponent(sample.id) + "&i=" + i;
+        var ext = (/\.[a-z0-9]+$/i.exec(a.name || "") || [""])[0].toLowerCase();
+        var isImage = /\.(png|jpe?g|webp)$/i.test(a.name || "");
+        var isText = /\.(log|txt|json)$/i.test(a.name || "");
+        var card = document.createElement("div");
+        card.className = "attfile";
+
+        if (isImage) {
+          var imgLink = document.createElement("a");
+          imgLink.href = link;
+          imgLink.target = "_blank";
+          imgLink.rel = "noreferrer";
+          var img = document.createElement("img");
+          img.src = link;
+          img.alt = a.name;
+          img.loading = "lazy";
+          imgLink.appendChild(img);
+          card.appendChild(imgLink);
+        }
+
+        var nameEl = document.createElement("span");
+        nameEl.className = "attname";
+        nameEl.textContent = a.name; // textContent 转义，杜绝 XSS
+        card.appendChild(nameEl);
+
+        var meta = document.createElement("span");
+        meta.className = "attmeta";
+        var metaParts = [];
+        metaParts.push(a.content_type || (isImage ? "image" : isText ? "text" : "binary"));
+        metaParts.push(humanSize(a.size));
+        if (a.created_at) metaParts.push(fmtTime(a.created_at));
+        meta.textContent = metaParts.join(" · ");
+        card.appendChild(meta);
+
+        var acts = document.createElement("div");
+        acts.className = "attacts";
+        var dl = document.createElement("a");
+        dl.href = link;
+        dl.setAttribute("download", a.name);
+        dl.textContent = "下载";
+        acts.appendChild(dl);
+        if (isText) {
+          var pvBtn = document.createElement("button");
+          pvBtn.type = "button";
+          pvBtn.textContent = "预览";
+          var prevBox = null;
+          pvBtn.addEventListener("click", function () {
+            if (prevBox) {
+              prevBox.remove();
+              prevBox = null;
+              pvBtn.textContent = "预览";
+              return;
+            }
+            pvBtn.textContent = "加载中…";
+            pvBtn.disabled = true;
+            fetch(link, { credentials: "same-origin", cache: "no-store" })
+              .then(function (r) {
+                if (!r.ok) throw new Error(r.status);
+                return r.text();
+              })
+              .then(function (text) {
+                var capped = text.length > 65536
+                  ? text.slice(0, 65536) + "\n…（预览截断，共 " + text.length + " 字符，请下载原文件）"
+                  : text;
+                prevBox = document.createElement("div");
+                prevBox.className = "attprev";
+                var pre = document.createElement("pre");
+                pre.className = "code mono";
+                pre.textContent = capped; // DOM 转义，不引入 HTML
+                prevBox.appendChild(pre);
+                card.appendChild(prevBox);
+                pvBtn.textContent = "收起";
+                pvBtn.disabled = false;
+              })
+              .catch(function () {
+                pvBtn.textContent = "预览失败";
+                pvBtn.disabled = false;
+              });
+          });
+          acts.appendChild(pvBtn);
+        }
+        card.appendChild(acts);
+        wrap.appendChild(card);
+      });
+      b3.appendChild(wrap);
+    }
+    body.appendChild(b3);
+
+    // 备注
+    var b4 = block("处理备注");
+    var ta = document.createElement("textarea");
+    ta.className = "note";
+    ta.id = "noteBox";
+    ta.placeholder = "记一句处理结论，比如「3.2.1 修复」";
+    ta.value = issue.note || "";
+    b4.appendChild(ta);
+    body.appendChild(b4);
+  }
+
+  $("closeBtn").addEventListener("click", function () {
+    $("drawer").classList.remove("on");
+  });
+  $("drawer").addEventListener("click", function (e) {
+    if (e.target === $("drawer")) $("drawer").classList.remove("on");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") $("drawer").classList.remove("on");
+  });
+
+  document.querySelector(".panel .pf").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-set]");
+    if (!btn || !state.current) return;
+    var status = btn.getAttribute("data-set");
+    var noteEl = document.getElementById("noteBox");
+    var payload = {
+      fingerprint: state.current.issue.fingerprint,
+      status: status,
+    };
+    if (noteEl && noteEl.value !== state.current.issue.note) payload.note = noteEl.value;
+    api("/bugs/api/issue", { method: "POST", action: true, body: payload }).then(function (d) {
+      if (d.ok) {
+        state.current.issue.status = status;
+        if (payload.note !== undefined) state.current.issue.note = payload.note;
+        renderIssue();
+        loadList();
+        loadStats();
+        toast("已标记为「" + statusText(status) + "」");
+      } else {
+        toast(d.error || "保存失败");
+      }
+    });
+  });
+
+  // 启动时探测登录态
+  api("/bugs/api/me").then(function (d) {
+    if (d.ok && d.username) enter();
+  });
+})();
+</script>
+</body>
+</html>

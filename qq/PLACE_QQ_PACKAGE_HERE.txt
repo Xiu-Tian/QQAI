@@ -1,0 +1,2 @@
+把 QQ-3.2.32-52194-linux-x64.tar.gz 放在这个目录。
+下载地址见仓库 Releases 页，或README 的「安装」一节。

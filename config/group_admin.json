@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "actions": {
+    "mute": true,
+    "kick": true,
+    "recall": true,
+    "card": true,
+    "whole_ban": true,
+    "admin": true
+  },
+  "updated_at": "2026-11-19T14:13:03.268Z"
+}

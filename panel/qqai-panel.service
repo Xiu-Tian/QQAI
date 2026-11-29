@@ -1,0 +1,16 @@
+[Unit]
+Description=QQAI Control Panel
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=__DIR__/panel
+ExecStart=__NODE__ app/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+Environment=PORT=__PORT__
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+name: qqai_control_memory
+display_name: QQAI Control
+desc: Panel-managed memory, attachment/web context, and group name wake triggers.
+version: 1.5.0
+author: QQAI Control

@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# qqai —— 一个命令管整套机器人
+set -uo pipefail
+
+DIR="${QQAI_DIR:-/opt/qqai}"
+CFG="$DIR/panel/config.json"
+
+if [ -t 1 ]; then
+  R=$'\033[31m'; G=$'\033[32m'; Y=$'\033[33m'; C=$'\033[36m'; B=$'\033[1m'; N=$'\033[0m'
+else
+  R=""; G=""; Y=""; C=""; B=""; N=""
+fi
+
+need_root() {
+  [ "$(id -u)" = "0" ] || { printf '%s需要 root：sudo qqai %s%s\n' "$R" "${1:-}" "$N"; exit 1; }
+}
+
+DC=(docker compose)
+docker compose version >/dev/null 2>&1 || DC=(docker-compose)
+
+json_get() {
+  [ -f "$CFG" ] || return 0
+  python3 - "$CFG" "$@" <<'PY' 2>/dev/null
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+cur = cfg
+for k in sys.argv[2].split("."):
+    cur = (cur or {}).get(k) if isinstance(cur, dict) else None
+print("" if cur is None else cur)
+PY
+}
+
+public_ip() {
+  curl -fsS -m 5 https://api.ipify.org 2>/dev/null || curl -fsS -m 5 https://ipv4.icanhazip.com 2>/dev/null || echo ""
+}
+
+show_info() {
+  if [ ! -r "$CFG" ] && [ "$(id -u)" != "0" ]; then
+    printf '  %s提示：加 sudo 才能看到口令%s\n\n' "$Y" "$N"
+  fi
+  local port host pwd_ bind pub vnc vncpw
+  port="$(json_get panel.port)"; [ -n "$port" ] || port=18990
+  host="$(json_get panel.host)"; bind="${host:-0.0.0.0}"
+  pwd_="$(json_get panel.auth.password)"
+  vnc="$(sed -n 's/^VNC_PORT=//p' "$DIR/.env" 2>/dev/null | head -1)"; vnc="${vnc:-6081}"
+  vncpw="$(sed -n 's/^VNC_PASSWORD=//p' "$DIR/.env" 2>/dev/null | head -1)"
+  pub="$(public_ip)"
+
+  if [ "$bind" = "0.0.0.0" ] && [ -n "$pub" ]; then
+    printf '  %s控制台%s  http://%s:%s\n' "$B" "$N" "$pub" "$port"
+  else
+    printf '  %s控制台%s  http://127.0.0.1:%s  （只允许本机，建隧道：ssh -L %s:127.0.0.1:%s root@%s）\n' \
+      "$B" "$N" "$port" "$port" "$port" "${pub:-服务器IP}"
+  fi
+  [ -n "$pwd_" ] && printf '          账号 admin   口令 %s%s%s\n' "$B" "$pwd_" "$N"
+  printf '  %s扫码页%s  http://%s:%s/vnc.html\n' "$B" "$N" "${pub:-127.0.0.1}" "$vnc"
+  [ -n "$vncpw" ] && printf '          密码 %s%s%s\n' "$B" "$vncpw" "$N"
+  printf '  %s目录%s    %s\n' "$B" "$N" "$DIR"
+}
+
+status_line() {
+  local name="$1" state
+  state="$(docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null || echo missing)"
+  case "$state" in
+    running) printf '  %-10s %s● 运行中%s\n' "$name" "$G" "$N" ;;
+    missing) printf '  %-10s %s○ 未创建%s\n' "$name" "$Y" "$N" ;;
+    *)       printf '  %-10s %s○ %s%s\n' "$name" "$R" "$state" "$N" ;;
+  esac
+}
+
+cmd="${1:-info}"
+case "$cmd" in
+  info|"")
+    printf '\n%sQQAI 鲸鱼机器人%s\n\n' "$B" "$N"
+    show_info
+    printf '\n%s服务%s\n' "$B" "$N"
+    status_line astrbot
+    status_line snowluma
+    if systemctl is-active --quiet qqai-panel 2>/dev/null; then
+      printf '  %-10s %s● 运行中%s\n' qqai-panel "$G" "$N"
+    else
+      printf '  %-10s %s○ 已停止%s\n' qqai-panel "$R" "$N"
+    fi
+    if systemctl is-enabled --quiet qq-freeze.timer 2>/dev/null; then
+      printf '  %-10s %s● 已开启%s（守 QQ 版本）\n' qq-freeze "$G" "$N"
+    fi
+    printf '\n  更多：qqai logs | qqai restart | qqai doctor | qqai pass\n\n'
+    ;;
+
+  start)
+    need_root start
+    cd "$DIR" && "${DC[@]}" up -d && systemctl start qqai-panel 2>/dev/null
+    printf '%s已启动%s\n' "$G" "$N" ;;
+
+  stop)
+    need_root stop
+    cd "$DIR" && "${DC[@]}" stop
+    printf '%s已停止%s\n' "$Y" "$N" ;;
+
+  restart)
+    need_root restart
+    cd "$DIR" && "${DC[@]}" restart
+    systemctl restart qqai-panel 2>/dev/null
+    printf '%s已重启%s\n' "$G" "$N" ;;
+
+  logs)
+    what="${2:-astrbot}"
+    case "$what" in
+      panel) journalctl -u qqai-panel -n 120 -f ;;
+      snowluma|qq|qqai) docker logs -f --tail 120 snowluma ;;
+      *) docker logs -f --tail 120 astrbot ;;
+    esac
+    ;;
+
+  url|info-url)
+    show_info ;;
+
+  pass)
+    need_root pass
+    newp="${2:-}"
+    if [ -z "$newp" ]; then
+      read -r -p "新口令（留空自动生成）: " newp
+      [ -n "$newp" ] || newp="$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-16)"
+    fi
+    python3 - "$CFG" "$newp" <<'PY'
+import json, sys
+p, pw = sys.argv[1], sys.argv[2]
+cfg = json.load(open(p, encoding="utf-8"))
+panel = cfg.setdefault("panel", {})
+auth = panel.setdefault("auth", {})
+auth["enabled"] = True
+auth["username"] = auth.get("username") or "admin"
+auth["password"] = pw
+json.dump(cfg, open(p, "w", encoding="utf-8", newline="\n"), ensure_ascii=False, indent=2)
+PY
+    systemctl restart qqai-panel
+    printf '%s新口令：%s%s%s\n' "$G" "$B" "$newp" "$N" ;;
+
+  doctor)
+    bash "$DIR/scripts/doctor.sh" ;;
+
+  update)
+    need_root update
+    cd "$DIR" && "${DC[@]}" pull && "${DC[@]}" up -d
+    printf '%s镜像已更新并重启%s\n' "$G" "$N" ;;
+
+  freeze)
+    need_root freeze
+    bash "$DIR/freeze-qq.sh" && printf '%s检查完毕，日志 /var/log/qq-freeze.log%s\n' "$G" "$N" ;;
+
+  help|-h|--help)
+    cat <<'TXT'
+
+  qqai              看地址、口令、服务状态
+  qqai url          只看地址和口令
+  qqai logs [bot]   跟日志（默认 astrbot，可写 snowluma / panel）
+  qqai restart      重启机器人
+  qqai start        启动
+  qqai stop         停止
+  qqai pass [口令]  改控制台登录口令
+  qqai doctor       一键体检，出问题先跑这个
+  qqai freeze       手动检查一次 QQ 版本
+  qqai update       拉最新镜像并重启
+
+TXT
+    ;;
+
+  *)
+    printf '%s不认识的命令：%s%s\n' "$R" "$cmd" "$N"
+    printf '执行 qqai help 看有哪些\n'
+    exit 1 ;;
+esac

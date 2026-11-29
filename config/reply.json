@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "updated_at": "2026-11-24T14:44:14.084Z",
+  "context": {
+    "enabled": true,
+    "read_files": true,
+    "read_web_pages": true,
+    "allowed_file_extensions": [
+      ".txt",
+      ".md",
+      ".markdown",
+      ".csv",
+      ".tsv",
+      ".json",
+      ".jsonl",
+      ".xml",
+      ".yaml",
+      ".yml",
+      ".html",
+      ".log",
+      ".ini",
+      ".cfg",
+      ".conf",
+      ".toml",
+      ".sql",
+      ".py",
+      ".js",
+      ".ts",
+      ".jsx",
+      ".tsx",
+      ".css",
+      ".java",
+      ".c",
+      ".cpp",
+      ".h",
+      ".hpp",
+      ".cs",
+      ".go",
+      ".rs",
+      ".php",
+      ".rb",
+      ".sh",
+      ".ps1",
+      ".bat",
+      ".pdf",
+      ".docx",
+      ".xlsx",
+      ".png",
+      ".jpg"
+    ],
+    "max_file_size_mb": 50,
+    "max_files": 10,
+    "empty_mention_context": true
+  },
+  "name_trigger": {
+    "enabled": false,
+    "aliases": [
+      "大肥鱼",
+      "DeepSeek"
+    ],
+    "match_mode": "contains"
+  },
+  "auto_speak": {
+    "enabled": true,
+    "groups": [
+      "1129430156",
+      "839118952",
+      "1080629010"
+    ],
+    "daily_limit": 50,
+    "min_interval_minutes": 8,
+    "chat_probability": 12,
+    "idle_minutes": 3,
+    "session_minutes": 3,
+    "session_max_turns": 3,
+    "question_cooldown_seconds": 45,
+    "answer_questions": true,
+    "skip_sticker": true,
+    "window_start": "00:00",
+    "window_end": "23:59",
+    "personas": {
+      "463489743": "温顺",
+      "839118952": "温顺",
+      "1080629010": "温顺",
+      "1129430156": "温顺"
+    }
+  },
+  "poke": {
+    "enabled": true,
+    "replies": [
+      "咕噜噜，戳我干嘛呀",
+      "在的呀，怎么啦",
+      "别戳啦，有事说事嘛",
+      "嗯？戳一下是想干嘛",
+      "戳一下就够了呀，我又不是气球"
+    ],
+    "poke_back": true,
+    "poke_back_delay_ms": 800,
+    "cooldown_seconds": 45
+  },
+  "context_budget_chars": 24000
+}

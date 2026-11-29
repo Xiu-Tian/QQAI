@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大鲸鱼的家</title>
+<style>
+  :root { --ink:#f6f1e8; --dim:#a79e92; --line:rgba(255,255,255,.14); --warm:#ffcf8f; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#0a0d13; color:var(--ink); overflow:hidden;
+    font:14px/1.7 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  #stage { position:fixed; inset:0; } canvas { display:block; }
+  .top { position:fixed; top:0; left:0; right:0; display:flex; align-items:center; gap:14px;
+    padding:14px 20px; background:linear-gradient(180deg,rgba(5,7,11,.88),transparent); z-index:5; pointer-events:none; }
+  .top a { pointer-events:auto; color:var(--dim); text-decoration:none; font-size:12px; }
+  .top a:hover { color:#fff; }
+  .top h1 { font-size:15px; margin:0; font-weight:500; letter-spacing:2px; }
+  .top .env { margin-left:auto; font-size:12px; color:var(--dim); }
+  .hint { position:fixed; left:20px; bottom:112px; font-size:11.5px; color:rgba(255,255,255,.4); z-index:5; line-height:1.85; }
+  .hud { position:fixed; left:0; right:0; bottom:0; z-index:5; padding:14px 20px 18px;
+    background:linear-gradient(0deg,rgba(5,7,11,.94),transparent); }
+  .row { display:flex; align-items:flex-end; gap:22px; flex-wrap:wrap; }
+  .stats { display:grid; grid-template-columns:repeat(4,minmax(96px,132px)); gap:14px; }
+  .stat { font-size:11.5px; color:var(--dim); }
+  .track { height:5px; background:rgba(255,255,255,.1); border-radius:99px; overflow:hidden; margin-top:5px; }
+  .track i { display:block; height:100%; border-radius:99px; transition:width .45s ease; }
+  .t1 i{background:#ffd479}.t2 i{background:#ffa8c4}.t3 i{background:#82d8ff}.t4 i{background:#a8e8a0}
+  .acts { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .btn { background:rgba(255,255,255,.07); color:var(--ink); border:1px solid var(--line); border-radius:999px;
+    padding:8px 15px; font:inherit; font-size:12.5px; cursor:pointer; backdrop-filter:blur(8px); transition:.15s; }
+  .btn:hover { background:rgba(255,255,255,.16); }
+  .btn.on { background:var(--warm); color:#20160c; border-color:var(--warm); }
+  .say { position:fixed; left:50%; transform:translateX(-50%); bottom:158px; max-width:min(76vw,620px);
+    padding:10px 18px; border-radius:16px; background:rgba(10,13,19,.82); border:1px solid var(--line);
+    font-size:14px; line-height:1.7; backdrop-filter:blur(12px); z-index:6; opacity:0; transition:opacity .25s; text-align:center; }
+  .say.on { opacity:1; }
+  .edt { position:fixed; left:50%; transform:translateX(-50%); top:64px; display:none; gap:8px; z-index:7; }
+  .edt.on { display:flex; }
+  .loading { position:fixed; inset:0; display:grid; place-items:center; background:#0a0d13; z-index:20;
+    color:var(--dim); font-size:13px; letter-spacing:3px; transition:opacity .6s; }
+  .loading.off { opacity:0; pointer-events:none; }
+  .loading .bar { width:220px; height:2px; background:rgba(255,255,255,.12); margin-top:14px; overflow:hidden; border-radius:9px; }
+  .loading .bar i { display:block; height:100%; width:0; background:var(--warm); transition:width .3s; }
+  @media (max-width:820px){ .stats{grid-template-columns:repeat(2,1fr)} .hint{display:none} }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="top">
+  <a href="/v2/">← 返回面板</a>
+  <h1>大鲸鱼的家</h1>
+  <div class="env" id="env">读取中…</div>
+</div>
+<div class="hint" id="hint"></div>
+<div class="say" id="say"></div>
+<div class="edt" id="edt">
+  <button class="btn" id="btnRot">旋转 90°</button>
+  <button class="btn" id="btnDup">复制一件</button>
+  <button class="btn" id="btnDel">删掉</button>
+  <button class="btn" id="btnSnap">整格对齐</button>
+  <button class="btn" id="btnReset">恢复原样</button>
+</div>
+<div class="hud">
+  <div class="row">
+    <div class="stats" id="stats"></div>
+    <div class="acts">
+      <button class="btn" data-act="pet">摸摸头</button>
+      <button class="btn" data-act="feed">投喂</button>
+      <button class="btn" data-act="agent">让她动动</button>
+      <button class="btn" data-act="light">开关灯</button>
+      <button class="btn" data-act="talk">说句话</button>
+      <button class="btn" data-act="wave">打招呼</button>
+      <button class="btn" data-act="edit">布置</button>
+    </div>
+  </div>
+</div>
+<div class="loading" id="loading">
+  <div><div>房间加载中…</div><div class="bar"><i id="pbar"></i></div></div>
+</div>
+
+<script src="assets/three123/three.min.js"></script>
+<script src="assets/three123/GLTFLoader.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const showErr = (m) => { const el = $("#loading"); if (el) { el.classList.remove("off"); el.innerHTML = '<div style="color:#ff9a9a">出错：' + m + "</div>"; } };
+  addEventListener("error", (e) => showErr(e.message));
+  addEventListener("unhandledrejection", (e) => showErr(String((e.reason && e.reason.message) || e.reason)));
+
+  const ROOM = 8.0, RADIUS = 0.3, WALK = 1.5, RUN = 3.4;
+  const SAVE_KEY = "whalehouse.layout.v1";
+
+  const S = {
+    data: null, groups: [], obstacles: [], tex: {},
+    pos: new THREE.Vector3(4.2, 0, -3.2),
+    dir: new THREE.Vector3(0, 0, 1),
+    target: null, keys: new Set(), running: false,
+    pet: null, editing: false, selected: null, drag: null, step: 0,
+  };
+
+  /* ---------------- 渲染器 ---------------- */
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  $("#stage").appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0e14);
+  scene.fog = new THREE.Fog(0x0b0e14, 22, 46);
+
+  const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 90);
+  const CAM = { yaw: Math.PI * 0.1, pitch: 0.56, dist: 9.6, lookY: 1.0 };
+  camera.position.set(
+    S.pos.x + Math.sin(CAM.yaw) * Math.cos(CAM.pitch) * CAM.dist,
+    CAM.lookY + Math.sin(CAM.pitch) * CAM.dist,
+    S.pos.z + Math.cos(CAM.yaw) * Math.cos(CAM.pitch) * CAM.dist,
+  );
+  camera.lookAt(S.pos.x, CAM.lookY, S.pos.z);
+
+  /* ---------------- 光 ---------------- */
+  scene.add(new THREE.HemisphereLight(0xa8c4ff, 0x2e241a, 0.28));
+  const sun = new THREE.DirectionalLight(0xffd7ab, 2.2);
+  sun.position.set(9, 13, 5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera;
+  sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 1; sc.far = 42;
+  sun.shadow.bias = -0.0006;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0x9fc0ff, 0.45);
+  fill.position.set(-7, 6, -3);
+  scene.add(fill);
+  const ceiling = new THREE.PointLight(0xffd9a8, 0.8, 11, 2);
+  ceiling.position.set(4, 2.5, -4);
+  scene.add(ceiling);
+
+  /* ---------------- 贴图 + UV ---------------- */
+  const TEXBASE = "assets/house/tex2/";
+  const TEXKINDS = {
+    wood: "wood", wall: "wall", rug: "rug",
+    blue: "fab_blue", cream: "fab_cream", pink: "fab_pink",
+  };
+
+  function loadTextures() {
+    const loader = new THREE.TextureLoader();
+    const jobs = [];
+    for (const [kind, file] of Object.entries(TEXKINDS)) {
+      const set = {};
+      for (const [slot, suffix] of [["map", "_col"], ["normalMap", "_nrm"], ["roughnessMap", "_rgh"]]) {
+        jobs.push(new Promise((res) => {
+          loader.load(TEXBASE + file + suffix + ".png", (t) => {
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.anisotropy = 8;
+            if (slot === "map") t.encoding = THREE.sRGBEncoding;
+            set[slot] = t;
+            res();
+          }, undefined, () => res());
+        }));
+      }
+      S.tex[kind] = set;
+    }
+    return Promise.all(jobs);
+  }
+
+  // 按物体类型给 UV（世界坐标投影，1 单位 ≈ 1 m）
+  function makeUVs(it, geo) {
+    const pos = geo.attributes.position;
+    const uv = new Float32Array(pos.count * 2);
+    const n = it.n;
+    let mode = "box";
+    if (/^FLOOR_/.test(n)) mode = "floor";
+    else if (/^(WALL_|ART_|CUR|WGL|WFR|WSIL|SK_|CR_)/.test(n)) mode = "wall";
+    else if (/^RG_/.test(n)) mode = "floor";
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      let u, v;
+      if (mode === "floor") { u = x * 0.34; v = z * 0.34; }
+      else if (mode === "wall") { u = (x + z) * 0.35; v = y * 0.35; }
+      else { u = (x + z) * 0.6; v = y * 0.6; }
+      uv[i * 2] = u; uv[i * 2 + 1] = v;
+    }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  }
+
+  function pickTexture(it, color) {
+    const n = it.n;
+    if (/^FLOOR_/.test(n)) return "wood";
+    if (/^RG_/.test(n)) return "rug";
+    if (/^(WALL_|SK_|CR_)/.test(n)) return null;
+    // 只有地板和地毯用贴图；家具、布艺一律纯色（贴图在硬边家具上必脏）
+    return null;
+  }
+
+  /* ---------------- 分组（家具按前缀归组） ---------------- */
+  function groupKey(n) {
+    const rules = [
+      [/^FLOOR_/, "floor"], [/^WALL_/, "wall"], [/^(SK_|CR_)/, "trim"],
+      [/^BED_/, "bed"], [/^WD_/, "wardrobe"], [/^(DK_|CH_)/, "desk"],
+      [/^(SH_|BK\d)/, "shelf"], [/^SF_/, "sofa"], [/^CT_/, "coffee"],
+      [/^(NS_|NL_)/, "nightstand"], [/^FL_/, "lamp"], [/^(PL_|PL_LEAF)/, "plant"],
+      [/^TV_/, "tv"], [/^RG_/, "rug"], [/^CEIL_/, "ceiling"], [/^ART_/, "art"],
+      [/^(CUR|WGL|WFR|WSIL)/, "window"], [/^MON_|^KEYBOARD/, "desk"],
+    ];
+    for (const [re, k] of rules) if (re.test(n)) return k;
+    return "misc:" + n;
+  }
+
+  const LABEL = { bed: "床", wardrobe: "衣柜", desk: "书桌", shelf: "书架", sofa: "沙发", coffee: "茶几",
+    nightstand: "床头柜", lamp: "落地灯", plant: "盆栽", tv: "电视柜", rug: "地毯", ceiling: "吊灯", art: "挂画", window: "窗" };
+
+  const LINES = {
+    bed: ["床好软…趴一下就一下。", "被子晒过了，香香的。"],
+    wardrobe: ["我那条裙子还挂在里面吗？", "衣柜门关好，不然会乱。"],
+    desk: ["坐这儿敲两下键盘，假装很忙。", "屏幕有点反光…"],
+    shelf: ["这本上次看到一半，别弄丢书签。", "书要按颜色排才好看。"],
+    sofa: ["沙发上瘫一会儿…谁也不许叫我。", "坐这里能看见整间屋子。"],
+    coffee: ["茶几擦干净了，别放水杯。", "这上面可以摊开一本杂志。"],
+    nightstand: ["台灯调暗一点，好睡觉。", "抽屉里都是我的小东西。"],
+    lamp: ["灯亮起来，墙面都暖了。", "灯关掉就剩窗外的光。"],
+    plant: ["小绿芽，喝点水吧。", "叶子又长了一点点。"],
+    tv: ["看点什么呢…广告就跳过。", "屏幕好亮，眼睛会累。"],
+    rug: ["地毯踩起来软软的。", "这里最适合打滚。"],
+    ceiling: ["吊灯会不会太亮了？", "一开灯整间屋子都不一样。"],
+    art: ["画里是不是也是海边？", "这幅我很喜欢。"],
+    window: ["外面好亮，今天天气不错。", "等会儿想出去看看。"],
+  };
+
+  /* ---------------- 房间 ---------------- */
+  function buildRoom(data) {
+    const root = new THREE.Group();
+    const groups = new Map();
+    const matCache = new Map();
+
+    for (const it of data.items) {
+      if (/^(SK_|CR_)/.test(it.n)) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(it.v.flat(), 3));
+      const idx = it.i.slice();
+      for (let k = 0; k + 2 < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      makeUVs(it, geo);
+
+      const tk = pickTexture(it, it.c);
+      const ck = it.c.join(",") + "|" + (tk || "");
+      let mat = matCache.get(ck);
+      if (!mat) {
+        let [r, g, b] = it.c;
+        if (/^FLOOR_/.test(it.n)) { r *= 0.78; g *= 0.74; b *= 0.68; }
+        const set = tk && S.tex[tk] ? S.tex[tk] : null;
+        mat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(r, g, b),
+          roughness: set && set.roughnessMap ? 1.0 : 0.82,
+          metalness: 0.03,
+          map: set && set.map ? set.map : null,
+          normalMap: set && set.normalMap ? set.normalMap : null,
+          roughnessMap: set && set.roughnessMap ? set.roughnessMap : null,
+        });
+        if (mat.normalMap) mat.normalScale = new THREE.Vector2(0.4, 0.4);
+        matCache.set(ck, mat);
+      }
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = it.n;
+      mesh.castShadow = !/^(FLOOR_|RG_|ART_|CUR|WGL)/.test(it.n);
+      mesh.receiveShadow = true;
+
+      const key = groupKey(it.n);
+      let g = groups.get(key);
+      if (!g) { g = new THREE.Group(); g.name = key; groups.set(key, g); root.add(g); }
+      g.add(mesh);
+    }
+
+    scene.add(root);
+    S.groups = Array.from(groups.values());
+    S.byKey = {};
+    for (const g of S.groups) S.byKey[g.name] = g;
+
+    // 碰撞盒（家具组级的 bbox，排除地面/墙/窗/装饰）
+    const NOB = /^(floor|wall|trim|window|rug|art|ceiling)$/;
+    S.obstacles = [];
+    for (const g of S.groups) {
+      if (NOB.test(g.name)) continue;
+      const b = new THREE.Box3().setFromObject(g);
+      if (b.max.y - b.min.y < 0.2) continue;
+      S.obstacles.push({ g, box: [b.min.x, b.max.x, b.min.z, b.max.z] });
+    }
+    console.log("groups:", S.groups.length, "colliders:", S.obstacles.length);
+    restoreLayout();
+  }
+
+  /* ---------------- 布置：拖动 / 旋转 / 保存 ---------------- */
+  const round = (v) => Math.round(v * 1000) / 1000;
+
+  function layoutSnapshot() {
+    const out = {};
+    for (const g of S.groups) {
+      if (/^(floor|wall|trim|window|art|ceiling)$/.test(g.name) || g.name.startsWith("misc:")) continue;
+      const rec = { x: round(g.position.x), z: round(g.position.z), ry: round(g.rotation.y) };
+      if (g.userData.src) rec.src = g.userData.src;
+      out[g.name] = rec;
+    }
+    for (const k of S.deleted || []) out[k] = { x: 0, z: 0, ry: 0, del: true };
+    return out;
+  }
+
+  let saveTimer = null;
+  function saveLayout() {
+    const snap = layoutSnapshot();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(snap)); } catch (_) {}
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      api("/api/house/layout", { method: "PUT", body: { layout: snap } }).catch(() => {});
+    }, 500);
+  }
+
+  function applyLayout(saved) {
+    if (!saved || typeof saved !== "object") return;
+    // 先处理被删掉的
+    S.deleted = [];
+    for (const [k, v] of Object.entries(saved)) {
+      if (v && v.del) {
+        const g = S.byKey[k];
+        if (g) { scene.remove(g); S.groups = S.groups.filter((x) => x !== g); }
+        S.deleted.push(k);
+      }
+    }
+    // 再处理新增（src 指向原组的克隆）
+    for (const [k, v] of Object.entries(saved)) {
+      if (!v || v.del || !v.src) continue;
+      if (S.byKey[k]) continue;
+      const srcG = S.byKey[v.src];
+      if (!srcG) continue;
+      const clone = srcG.clone(true);
+      clone.name = k;
+      clone.userData.src = v.src;
+      scene.add(clone);
+      S.groups.push(clone);
+      S.byKey[k] = clone;
+    }
+    // 最后摆位置
+    for (const [k, v] of Object.entries(saved)) {
+      const g = S.byKey[k];
+      if (!g || !v || v.del) continue;
+      g.position.x = Number(v.x) || 0;
+      g.position.z = Number(v.z) || 0;
+      g.rotation.y = Number(v.ry) || 0;
+    }
+    refreshColliders();
+  }
+
+  function restoreLayout() {
+    api("/api/house/layout").then((r) => {
+      const server = r && r.layout;
+      if (server && Object.keys(server).length) return applyLayout(server);
+      let local = null;
+      try { local = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (_) {}
+      if (local) applyLayout(local);
+    }).catch(() => {
+      let local = null;
+      try { local = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (_) {}
+      if (local) applyLayout(local);
+    });
+  }
+  function refreshColliders() {
+    const NOB = /^(floor|wall|trim|window|rug|art|ceiling)$/;
+    S.obstacles = [];
+    for (const g of S.groups) {
+      if (NOB.test(g.name)) continue;
+      const b = new THREE.Box3().setFromObject(g);
+      if (b.max.y - b.min.y < 0.2) continue;
+      S.obstacles.push({ g, box: [b.min.x, b.max.x, b.min.z, b.max.z] });
+    }
+  }
+
+  function selectGroup(g) {
+    if (S.selected === g) return;
+    S.selected = g;
+    if (S.ring) { S.ring.position.set(0, -100, 0); }
+    if (!S.ring) {
+      const r = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.62, 40),
+        new THREE.MeshBasicMaterial({ color: 0xffcf8f, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      );
+      r.rotation.x = -Math.PI / 2;
+      r.position.y = 0.02;
+      S.ring = r;
+      scene.add(r);
+    }
+    if (g) {
+      const b = new THREE.Box3().setFromObject(g);
+      const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+      const rad = Math.max(0.55, Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.6);
+      S.ring.scale.setScalar(rad / 0.6);
+      S.ring.position.set(cx, 0.02, cz);
+    }
+    $("#btnRot").style.display = g ? "" : "none";
+    if (g) say(`${LABEL[g.name] || g.name}：拖动摆位置，点「旋转 90°」换方向`);
+  }
+
+  function rotateSelected() {
+    const g = S.selected;
+    if (!g) return;
+    const before = new THREE.Box3().setFromObject(g);
+    const cx = (before.min.x + before.max.x) / 2, cz = (before.min.z + before.max.z) / 2;
+    g.rotation.y += Math.PI / 2;
+    g.updateMatrixWorld(true);
+    const after = new THREE.Box3().setFromObject(g);
+    const ax = (after.min.x + after.max.x) / 2, az = (after.min.z + after.max.z) / 2;
+    g.position.x += cx - ax; g.position.z += cz - az;
+    g.updateMatrixWorld(true);
+    refreshColliders(); selectGroup(g); saveLayout();
+    if (typeof g.userData.syncToServer === "function") g.userData.syncToServer();
+  }
+
+  function duplicateSelected() {
+    const g = S.selected;
+    if (!g) return;
+    S.dupSeq = (S.dupSeq || 0) + 1;
+    const key = "dup" + S.dupSeq + "_" + g.name;
+    const clone = g.clone(true);
+    clone.name = key;
+    clone.userData.src = g.userData.src || g.name;
+    clone.position.x += 0.9;
+    clone.position.z += 0.9;
+    scene.add(clone);
+    S.groups.push(clone);
+    S.byKey[key] = clone;
+    refreshColliders();
+    selectGroup(clone);
+    saveLayout();
+    say("复制了一件" + (LABEL[g.name] || "") + "，拖到你想放的地方。");
+  }
+
+  function deleteSelected() {
+    const g = S.selected;
+    if (!g) return;
+    if (/^(floor|wall|trim|window|art|ceiling)$/.test(g.name)) { say("这个删不了。"); return; }
+    scene.remove(g);
+    S.groups = S.groups.filter((x) => x !== g);
+    S.deleted = S.deleted || [];
+    S.deleted.push(g.name);
+    selectGroup(null);
+    refreshColliders();
+    saveLayout();
+    say("收起来了，想放回来点「恢复原样」。");
+  }
+
+  function snapSelected() {
+    const g = S.selected;
+    if (!g) return;
+    g.position.x = Math.round(g.position.x * 2) / 2;
+    g.position.z = Math.round(g.position.z * 2) / 2;
+    refreshColliders(); selectGroup(g); saveLayout();
+  }
+
+  /* ---------------- 碰撞 ---------------- */
+  function blocked(x, z, ignore) {
+    if (x < 0.42 || x > ROOM - 0.42 || z > -0.42 || z < -(ROOM - 0.42)) return true;
+    for (const o of S.obstacles) {
+      if (o.g === ignore) continue;
+      const b = o.box;
+      if (x > b[0] - RADIUS && x < b[1] + RADIUS && z > b[2] - RADIUS && z < b[3] + RADIUS) return true;
+    }
+    return false;
+  }
+  function moveTo(dx, dz) {
+    if (!blocked(S.pos.x + dx, S.pos.z)) S.pos.x += dx;
+    if (!blocked(S.pos.x, S.pos.z + dz)) S.pos.z += dz;
+  }
+
+  /* ---------------- 人物 ---------------- */
+  function makeShadow() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    const grd = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grd.addColorStop(0, "rgba(0,0,0,.5)"); grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.56),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.012;
+    return m;
+  }
+
+  // 脚下尘土（程序化小贴片）
+  const dustTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d");
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grd.addColorStop(0, "rgba(255,240,220,.55)"); grd.addColorStop(1, "rgba(255,240,220,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const dust = [];
+
+  function spawnDust() {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22),
+      new THREE.MeshBasicMaterial({ map: dustTex, transparent: true, depthWrite: false, opacity: 0.5 }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(S.pos.x + (Math.random() - 0.5) * 0.2, 0.02, S.pos.z + (Math.random() - 0.5) * 0.2);
+    scene.add(m);
+    dust.push({ m, t: 0 });
+    if (dust.length > 26) { const d = dust.shift(); scene.remove(d.m); }
+  }
+
+  function loadPet() {
+    return new Promise(async (resolve) => {
+      const loader = new THREE.GLTFLoader();
+      let txt = null;
+      try {
+        for (let a = 1; a <= 4 && !txt; a++) {
+          try {
+            const res = await fetch("assets/house/whale_bones2/whale.gltf?t=" + Date.now(), { cache: "no-store" });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            txt = await res.text();
+          } catch (e) {
+            if (a === 4) throw e;
+            await new Promise((r) => setTimeout(r, 400 * a));
+          }
+        }
+      } catch (e) { say("人物下载失败：" + e.message); return resolve(false); }
+
+      loader.parse(txt, "assets/house/whale_bones2/", (gltf) => {
+        const obj = gltf.scene;
+        obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        const holder = new THREE.Group();
+        holder.add(obj);
+        holder.add(makeShadow());
+        scene.add(holder);
+        S.pet = holder;
+        // 骨骼动画：idle / walk 两个 clip
+        // 收集骨骼，走路/待机由 JS 直接驱动骨骼（模型里没有动画 clip）
+        S.bones = {};
+        obj.traverse((o) => { if (o.isBone) { S.bones[o.name] = o; S.bones[o.name.replace(/[^A-Za-z]/g, "")] = o; } });
+        S.rest = {};
+        S.restQ = {};
+        S.axes = {};
+        obj.updateWorldMatrix(true, true);
+        const _inv = new THREE.Quaternion();
+        for (const [k, b] of Object.entries(S.bones)) {
+          S.rest[k] = [b.rotation.x, b.rotation.y, b.rotation.z];
+          S.restQ[k] = b.quaternion.clone();
+          b.getWorldQuaternion(_inv);
+          _inv.invert();
+          S.axes[k] = {
+            fwd: new THREE.Vector3(0, 0, 1).applyQuaternion(_inv).normalize(),
+            side: new THREE.Vector3(1, 0, 0).applyQuaternion(_inv).normalize(),
+            up: new THREE.Vector3(0, 1, 0).applyQuaternion(_inv).normalize(),
+          };
+        }
+        console.log("bones:", Object.keys(S.bones).join(","));
+        resolve(true);
+      }, (err) => { say("人物解析失败：" + (err && err.message || err)); resolve(false); });
+    });
+  }
+
+  /* ---------------- 输入 ---------------- */
+  const keydir = (k) => ({ w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1],
+    a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] }[k] || null);
+
+  addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "shift") S.running = true;
+    if (k === "r" && S.editing && S.selected) { rotateSelected(); return; }
+    const d = keydir(k);
+    if (d) { S.keys.add(k); S.target = null; e.preventDefault(); }
+  });
+  addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "shift") S.running = false;
+    S.keys.delete(k);
+  });
+
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPt = new THREE.Vector3();
+  let press = null;
+
+  function rayFloor(e) {
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (!ray.ray.intersectPlane(plane, hitPt)) return null;
+    return hitPt.clone();
+  }
+  function rayGroup(e) {
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(S.groups, true);
+    for (const h of hits) {
+      let o = h.object;
+      while (o && o.parent && !S.groups.includes(o)) o = o.parent;
+      if (S.groups.includes(o)) return { group: o, point: h.point };
+    }
+    return null;
+  }
+
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    press = { x: e.clientX, y: e.clientY, moved: 0 };
+    if (S.editing) {
+      const g = rayGroup(e);
+      if (g) {
+        selectGroup(g.group);
+        const f = rayFloor(e);
+        S.drag = { g: g.group, x0: f ? f.x - g.group.position.x : 0, z0: f ? f.z - g.group.position.z : 0,
+          start: g.group.position.clone(), startBox: new THREE.Box3().setFromObject(g.group) };
+      } else { selectGroup(null); }
+      return;
+    }
+  });
+
+  renderer.domElement.addEventListener("pointermove", (e) => {
+    if (!press) return;
+    press.moved += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0);
+    if (S.editing && S.drag) {
+      const f = rayFloor(e);
+      if (f) {
+        S.drag.g.position.x = Math.round((f.x - S.drag.x0) * 20) / 20;
+        S.drag.g.position.z = Math.round((f.z - S.drag.z0) * 20) / 20;
+      }
+      return;
+    }
+    if (press.moved > 6) {
+      CAM.yaw -= (e.movementX || 0) * 0.006;
+      CAM.pitch = Math.max(0.14, Math.min(1.15, CAM.pitch + (e.movementY || 0) * 0.004));
+    }
+  });
+
+  addEventListener("pointerup", (e) => {
+    const moved = press ? press.moved : 99;
+    press = null;
+    if (S.drag) {
+      const d = S.drag; S.drag = null;
+      // 落地校验：和别的家具撞了就退回原处
+      const b = new THREE.Box3().setFromObject(d.g);
+      let clash = false;
+      for (const o of S.obstacles) {
+        if (o.g === d.g) continue;
+        const ob = o.box;
+        if (b.max.x > ob[0] && b.min.x < ob[1] && b.max.z > ob[2] && b.min.z < ob[3]) { clash = true; break; }
+      }
+      if (clash || b.min.x < 0.05 || b.max.x > ROOM - 0.05 || b.min.z > -0.05 || b.max.z < -(ROOM - 0.05)) {
+        d.g.position.copy(d.start);
+        say("这儿放不下，先挪开点别的。");
+      }
+      refreshColliders(); selectGroup(d.g); saveLayout();
+      return;
+    }
+    if (moved > 6) return;
+    if (e.target !== renderer.domElement && e.target !== window && e.target !== document) return;
+
+    if (S.editing) return;
+
+    // 点家具 → 走过去互动
+    const g = rayGroup(e);
+    if (g) {
+      const b = new THREE.Box3().setFromObject(g.group);
+      const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+      let dx = S.pos.x - cx, dz = S.pos.z - cz;
+      const len = Math.hypot(dx, dz) || 1;
+      const off = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.85;
+      S.target = new THREE.Vector3(
+        Math.max(0.5, Math.min(ROOM - 0.5, cx + dx / len * off)), 0,
+        Math.max(-(ROOM - 0.5), Math.min(-0.5, cz + dz / len * off)),
+      );
+      S.keys.clear();
+      S.actAfter = { key: g.group.name, at: new THREE.Vector3(cx, 0, cz) };
+      if (g.group.name === "bed") S.actAfter.pose = "sit";
+      return;
+    }
+
+    const f = rayFloor(e);
+    if (f) {
+      S.target = new THREE.Vector3(
+        Math.max(0.45, Math.min(ROOM - 0.45, f.x)), 0,
+        Math.max(-(ROOM - 0.45), Math.min(-0.45, f.z)),
+      );
+      S.keys.clear(); S.actAfter = null;
+    }
+  });
+
+  renderer.domElement.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    CAM.dist = Math.max(3.6, Math.min(16, CAM.dist + e.deltaY * 0.006));
+  }, { passive: false });
+
+  /* ---------------- 数据 ---------------- */
+  async function api(path, opts = {}) {
+    const res = await fetch(path, {
+      method: opts.method || "GET",
+      headers: { "Content-Type": "application/json", "x-console-action": "1" },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || d.message || res.status);
+    return d;
+  }
+
+  function apply(snap) {
+    if (!snap) return;
+    S.data = snap;
+    const f = snap.fish || {};
+    if (typeof f.x === "number" && !S.userMoved) S.pos.set(f.x / 16 * ROOM, 0, -(f.y / 16 * ROOM));
+    paintStats(); paintEnv(); paintLight();
+    if (f.line && f.line !== S.lastLine) { S.lastLine = f.line; say(f.line); }
+  }
+
+  function paintStats() {
+    const f = (S.data && S.data.fish) || {};
+    const rows = [["饱食", f.hunger, "t1"], ["心情", f.mood, "t2"], ["精力", f.energy, "t3"], ["洁净", f.clean, "t4"]];
+    $("#stats").innerHTML = rows.map(([k, v, c]) => {
+      const n = Math.max(0, Math.min(100, Math.round(v || 0)));
+      return `<div class="stat">${k}<div class="track ${c}"><i style="width:${n}%"></i></div></div>`;
+    }).join("");
+  }
+  function paintEnv() {
+    const env = (S.data && S.data.environment) || {};
+    const h = Math.floor(env.hour || 0), m = Math.round(((env.hour || 0) % 1) * 60);
+    $("#env").textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} · ${env.season || ""} · ${env.weather || ""}`;
+  }
+  function paintLight() {
+    const on = !!(S.data && S.data.light_on);
+    const day = !!(S.data && S.data.environment && S.data.environment.daylight);
+    sun.intensity = day ? 2.2 : (on ? 0.8 : 0.32);
+    ceiling.intensity = on ? 0.95 : 0.18;
+    scene.background.setHex(day ? 0x121821 : 0x0b0e14);
+  }
+
+  let sayTimer = null;
+  function say(t) {
+    const el = $("#say");
+    el.textContent = t;
+    el.classList.add("on");
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => el.classList.remove("on"), 6500);
+  }
+
+  async function doAction(body) {
+    try {
+      const res = await api("/api/house/action", { method: "POST", body });
+      if (res.snapshot) apply(res.snapshot);
+      if (res.line) say(res.line);
+    } catch (e) { say("不太行…" + e.message); }
+  }
+
+  function setEdit(on) {
+    S.editing = on;
+    $("#edt").classList.toggle("on", on);
+    document.querySelector('[data-act="edit"]').classList.toggle("on", on);
+    $("#hint").innerHTML = on
+      ? "布置模式：点家具选中 · 按住拖动摆放 · 点「旋转 90°」换向 · R 也能转"
+      : "点地砖走过去 · 点家具她会过去用一下 · WASD 移动 · Shift 快走 · 拖拽转视角 · 滚轮缩放";
+    if (!on) selectGroup(null);
+    else say("布置模式：挑一件家具拖一拖。");
+  }
+
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-act]");
+    if (b) {
+      const a = b.dataset.act;
+      if (a === "pet") doAction({ action: "pet" });
+      else if (a === "feed") {
+        const food = ((S.data && S.data.food) || []).filter((f) => f.count > 0);
+        if (!food.length) return say("没有吃的了…");
+        doAction({ action: "feed", food_type: food[0].type });
+      } else if (a === "agent") {
+        say("嗯…我想想。");
+        try {
+          const res = await api("/api/house/agent-run", { method: "POST", body: {} });
+          if (res.snapshot) apply(res.snapshot);
+          const line = (res.applied && res.applied.line) || (res.decision && res.decision.line);
+          if (line) say(line);
+        } catch (err) { say("走神了…" + err.message); }
+      } else if (a === "light") doAction({ action: "switch_light" });
+      else if (a === "talk") {
+        const t = prompt("跟她说点什么？");
+        if (!t) return;
+        say("……");
+        try {
+          const res = await api("/api/house/chat", { method: "POST", body: { text: t } });
+          say(res.reply || "咕噜噜…");
+        } catch (err) { say("没听清…" + err.message); }
+      } else if (a === "wave") {
+        S.pose = "wave";
+        say("嗨——我在这儿！");
+        setTimeout(() => { if (S.pose === "wave") S.pose = "stand"; }, 2400);
+      } else if (a === "edit") setEdit(!S.editing);
+      return;
+    }
+    if (e.target.id === "btnRot") rotateSelected();
+    else if (e.target.id === "btnDup") duplicateSelected();
+    else if (e.target.id === "btnDel") deleteSelected();
+    else if (e.target.id === "btnSnap") snapSelected();
+    else if (e.target.id === "btnReset") {
+      try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+      api("/api/house/layout", { method: "PUT", body: { layout: {} } }).catch(() => {});
+      // 把复制出来的删掉、把删掉的加回来：最简单是重载
+      location.reload();
+    }
+  });
+
+  /* ---------------- 循环 ---------------- */
+  const clock = new THREE.Clock();
+  let walkPhase = 0;
+
+  function tick() {
+    const dt = Math.min(0.05, clock.getDelta());
+    let vx = 0, vz = 0, kx = 0, kz = 0;
+
+    if (!S.editing) {
+      for (const k of S.keys) { const d = keydir(k); if (d) { kx += d[0]; kz += d[1]; } }
+    }
+
+    if (kx || kz) {
+      const fwd = new THREE.Vector3(-Math.sin(CAM.yaw), 0, -Math.cos(CAM.yaw));
+      const right = new THREE.Vector3(Math.cos(CAM.yaw), 0, -Math.sin(CAM.yaw));
+      const v = fwd.multiplyScalar(-kz).add(right.multiplyScalar(kx)).normalize();
+      const sp = S.running ? RUN : WALK;
+      vx = v.x * sp * dt; vz = v.z * sp * dt;
+      S.userMoved = true; S.target = null;
+    } else if (S.target) {
+      const dx = S.target.x - S.pos.x, dz = S.target.z - S.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.08) {
+        S.target = null;
+        if (S.actAfter) {
+          const lines = LINES[S.actAfter.key] || [];
+          say(lines.length ? lines[Math.floor(Math.random() * lines.length)] : "嗯…这个我喜欢。");
+          if (S.actAfter.pose) S.pose = S.actAfter.pose;
+          S.actAfter = null;
+        }
+      } else {
+        const sp = Math.min(d, WALK * dt);
+        vx = (dx / d) * sp; vz = (dz / d) * sp;
+      }
+      S.userMoved = true;
+    }
+
+    if (vx || vz) {
+      moveTo(vx, vz);
+      const len = Math.hypot(vx, vz);
+      if (len > 1e-5) S.dir.set(vx / len, 0, vz / len);
+      const speed = Math.hypot(vx, vz) / Math.max(dt, 1e-4);
+      walkPhase += dt * (speed > 2 ? 15 : 9);
+      S.step += dt * (speed > 2 ? 15 : 9);
+      if (S.step > Math.PI) { S.step -= Math.PI; if (speed > 0.2) spawnDust(); }
+    } else {
+      walkPhase += dt * 2.0;
+    }
+
+    // 尘土更新
+    for (let i = dust.length - 1; i >= 0; i--) {
+      const d = dust[i];
+      d.t += dt;
+      d.m.material.opacity = Math.max(0, 0.5 * (1 - d.t / 0.7));
+      d.m.position.y = 0.02 + d.t * 0.06;
+      d.m.scale.setScalar(1 + d.t * 1.6);
+      if (d.t > 0.7) { scene.remove(d.m); dust.splice(i, 1); }
+    }
+
+    if (S.pet) {
+      const moving = !!(vx || vz);
+      const bounce = moving ? Math.abs(Math.sin(walkPhase)) * 0.055 : Math.sin(walkPhase) * 0.012;
+      S.pet.position.set(S.pos.x, bounce, S.pos.z);
+      const want = Math.atan2(S.dir.x, S.dir.z);
+      let cur = S.pet.rotation.y;
+      let diff = ((want - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      S.pet.rotation.y = cur + diff * Math.min(1, dt * 10);
+      // 骨骼动画：walk + 次级动态（头发/裙子）+ 姿态（坐/挥手）
+      if (S.bones && S.bones.thighL) {
+        const B = S.bones, RR = S.rest || {};
+        S.t = (S.t || 0) + dt;
+        const amp = moving ? 1 : 0;
+        S.animW = (S.animW || 0) + ((amp - (S.animW || 0)) * Math.min(1, dt * 8));
+        const w = S.animW;
+        const ph = walkPhase;
+        const spd = Math.hypot(vx, vz) / Math.max(dt, 1e-4);
+        const spdN = Math.max(0, Math.min(1.6, spd / WALK));
+
+        if (moving && S.pose === "sit") S.pose = "stand";
+        S.poseW = S.poseW || { sit: 0, wave: 0 };
+        for (const k of ["sit", "wave"]) {
+          const target = (S.pose === k) ? 1 : 0;
+          S.poseW[k] = (S.poseW[k] || 0) + (target - (S.poseW[k] || 0)) * Math.min(1, dt * 6);
+        }
+        const sitW = S.poseW.sit || 0, waveW = S.poseW.wave || 0;
+        const standW = Math.max(0, 1 - sitW);
+
+        const D = {};                      // 每根骨头的增量
+        const add = (n, axis, v) => {
+          if (!B[n]) return;
+          D[n] = D[n] || { x: 0, y: 0, z: 0, ly: 0 };
+          if (axis === "ly") D[n].ly += v; else D[n][axis] += v;
+        };
+
+        // 走路
+        add("thighL", "x", Math.sin(ph) * 0.55 * w * standW);
+        add("thighR", "x", -Math.sin(ph) * 0.55 * w * standW);
+        add("shinL", "x", Math.max(0, -Math.sin(ph)) * 0.55 * w * standW);
+        add("shinR", "x", Math.max(0, Math.sin(ph)) * 0.55 * w * standW);
+        add("shoulderL", "x", -Math.sin(ph) * 0.45 * w * standW);
+        add("shoulderR", "x", Math.sin(ph) * 0.45 * w * standW);
+        add("spine", "z", Math.sin(ph) * 0.05 * w * standW);
+        add("chest", "z", -Math.sin(ph) * 0.04 * w * standW);
+        add("head", "x", Math.sin(ph * 2) * 0.03 * w * standW);
+        add("head", "z", Math.sin(ph * 0.5) * 0.015);
+
+        // 坐：大腿绕「侧向轴」抬起，小腿往下折；髋部下沉
+        const POSE = {};
+        if (sitW > 0.001) {
+          add("hips", "ly", -0.20 * sitW);
+          POSE.thighL = [["side", -1.25 * sitW]];
+          POSE.thighR = [["side", -1.25 * sitW]];
+          POSE.shinL = [["side", 1.25 * sitW]];
+          POSE.shinR = [["side", 1.25 * sitW]];
+          POSE.spine = [["side", -0.08 * sitW]];
+        }
+        if (waveW > 0.001) {
+          // 右手绕「前向轴」抬起，再用前臂小幅摆
+          POSE.shoulderR = [["fwd", 1.35 * waveW]];
+          POSE.forearmR = [["fwd", (0.25 + Math.sin(S.t * 9) * 0.45) * waveW]];
+        }
+
+        // 次级动态：头发往后飘、裙摆张开（速度驱动 + 轻摆动）
+        add("hair1", "x", -(0.09 * spdN + 0.03 * Math.sin(S.t * 4.2)) - 0.06 * sitW);
+        add("hair2", "x", -(0.15 * spdN + 0.05 * Math.sin(S.t * 4.2 - 0.7)) - 0.10 * sitW);
+        add("skirtB", "x", -0.16 * spdN);
+        add("skirtF", "x", 0.07 * spdN);
+        add("skirtL", "z", Math.sin(ph) * 0.05 * w + 0.03 * Math.sin(S.t * 3.1));
+        add("skirtR", "z", -Math.sin(ph) * 0.05 * w - 0.03 * Math.sin(S.t * 3.1));
+
+        // 统一用四元数合成：rest → 走路（局部 X/Y/Z）→ 姿态（世界轴换算）
+        const Q = S.axes || {};
+        const RQ = S.restQ || {};
+        const _q = new THREE.Quaternion();
+        const _ax = new THREE.Vector3();
+        const names = new Set([...Object.keys(D), ...Object.keys(POSE)]);
+        for (const n of names) {
+          const b = B[n];
+          if (!b || !RQ[n]) continue;
+          const d = D[n] || { x: 0, y: 0, z: 0, ly: 0 };
+          let q = RQ[n].clone();
+          if (d.z) { _q.setFromAxisAngle(_ax.set(0, 0, 1), d.z); q.multiply(_q); }
+          if (d.y) { _q.setFromAxisAngle(_ax.set(0, 1, 0), d.y); q.multiply(_q); }
+          if (d.x) { _q.setFromAxisAngle(_ax.set(1, 0, 0), d.x); q.multiply(_q); }
+          const poses = POSE[n];
+          if (poses) {
+            for (const [kind, ang] of poses) {
+              if (!ang) continue;
+              const ax = (Q[n] && Q[n][kind]) || (Q[n] && Q[n].side) || _ax.set(1, 0, 0);
+              _q.setFromAxisAngle(ax, ang);
+              q.multiply(_q);
+            }
+          }
+          b.quaternion.copy(q);
+          if (d.ly) {
+            if (b.userData.restY === undefined) b.userData.restY = b.position.y;
+            b.position.y = b.userData.restY + d.ly;
+          }
+        }
+        S.pet.rotation.z = moving ? Math.sin(ph) * 0.02 * w : 0;
+        S.pet.rotation.x = moving ? -0.035 * w : 0;
+      } else {
+        S.pet.rotation.z = moving ? Math.sin(walkPhase) * 0.045 : 0;
+        S.pet.rotation.x = moving ? -0.06 : 0;
+      }
+    }
+
+    if (S.ring && S.selected) {
+      const b = new THREE.Box3().setFromObject(S.selected);
+      S.ring.position.set((b.min.x + b.max.x) / 2, 0.02, (b.min.z + b.max.z) / 2);
+    }
+
+    const want = new THREE.Vector3(S.pos.x, CAM.lookY, S.pos.z);
+    camera.position.lerp(new THREE.Vector3(
+      want.x + Math.sin(CAM.yaw) * Math.cos(CAM.pitch) * CAM.dist,
+      want.y + Math.sin(CAM.pitch) * CAM.dist,
+      want.z + Math.cos(CAM.yaw) * Math.cos(CAM.pitch) * CAM.dist,
+    ), Math.min(1, dt * 6));
+    camera.lookAt(want);
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+
+  addEventListener("resize", () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  /* ---------------- 启动 ---------------- */
+  (async () => {
+    try {
+      const [room] = await Promise.all([
+        fetch("assets/house/room_mesh.json", { cache: "no-store" }).then((r) => r.json()),
+        loadTextures(),
+      ]);
+      buildRoom(room);
+      await loadPet();
+      $("#loading").classList.add("off");
+      setEdit(false);
+    } catch (e) { showErr(e.message); return; }
+    window.__H = { scene, camera, S, THREE };
+    try { apply(await api("/api/house")); } catch (e) { console.warn(e); }
+    tick();
+    setInterval(async () => { try { apply(await api("/api/house")); } catch (_) {} }, 9000);
+  })();
+})();
+</script>
+</body>
+</html>

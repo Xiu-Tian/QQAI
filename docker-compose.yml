@@ -1,0 +1,67 @@
+services:
+  astrbot:
+    image: ${ASTRBOT_IMAGE:-soulter/astrbot:latest}
+    container_name: astrbot
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      # 只给本机面板用，不对公网开门
+      - "127.0.0.1:6185:6185"
+      - "127.0.0.1:6199:6199"
+    volumes:
+      - ./astrbot/data:/AstrBot/data
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - qqai
+
+  snowluma:
+    image: ${SNOWLUMA_IMAGE:-motricseven7/snowluma:latest}
+    container_name: snowluma
+    # QQ 热更新域名指向本机，容器内的静默更新永远下不到东西
+    extra_hosts:
+      - "qqpatch.gtimg.cn:127.0.0.1"
+      - "downv6.qq.com:127.0.0.1"
+    restart: unless-stopped
+    shm_size: 1gb
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 1048576
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp=unconfined
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      VNC_PASSWD: ${VNC_PASSWORD:-qqai123}
+      SNOWLUMA_ONEBOT_HOST: 0.0.0.0
+      SNOWLUMA_UID: 1000
+      SNOWLUMA_GID: 1000
+      SNOWLUMA_WEBUI_HOST: 0.0.0.0
+      SNOWLUMA_WEBUI_PORT: 5099
+      SNOWLUMA_LOG_LEVEL: info
+      SNOWLUMA_SCREEN: 1920x1080x24
+      SNOWLUMA_HOOK_AUTOLOAD: 1
+      SNOWLUMA_QQ_FLAGS: "--disable-gpu --disable-software-rasterizer --disable-gpu-compositing"
+    ports:
+      # 扫码页（有 VNC 密码）默认对公网开，手机浏览器就能进
+      - "${BIND_HOST:-0.0.0.0}:${VNC_PORT:-6081}:6081"
+      # 下面这三个没有独立鉴权，只给本机 / 容器网络
+      - "127.0.0.1:5099:5099"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3001:3001"
+    volumes:
+      # 固定版本的 QQ 程序目录（由 scripts/install-qq.sh 解压进来）
+      - ./snowluma/qq:/opt/QQ
+      - ./snowluma/data:/app/data
+      - ./snowluma/config:/app/.config
+      - ./snowluma/local:/app/.local/share
+    networks:
+      - qqai
+
+networks:
+  qqai:
+    name: qqai

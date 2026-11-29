@@ -1,0 +1,5 @@
+name: qqai_proactive_memory
+display_name: QQAI Proactive Memory
+desc: Remind the bot of messages it proactively sent to a friend, so it does not deny having said them.
+version: 1.0.0
+author: QQAI Control

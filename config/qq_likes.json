@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "daily_limit": 100,
+  "times_per_friend": 10,
+  "interval_seconds": 30,
+  "window_start": "00:00",
+  "window_end": "23:55",
+  "reply_enabled": true,
+  "reply_times": 1,
+  "history": {},
+  "last_run_at": "2026-11-24T12:38:01.460Z",
+  "last_result": "点赞 2113929217 失败：failed to resolve UID for UIN 2113929217"
+}
