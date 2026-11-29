@@ -15,7 +15,7 @@ SRC_TGZ="$PKG/qq/QQ-3.2.32-52194-linux-x64.tar.gz"
 PIN="3.2.32-52194"
 
 # 内置默认下载地址（改仓库地址时同步改这一行）
-DEFAULT_QQ_PACKAGE_URL="${DEFAULT_QQ_PACKAGE_URL:-https://github.com/Xiu-Tian/qqai/releases/download/v2.0/QQ-3.2.32-52194-linux-x64.tar.gz}"
+DEFAULT_QQ_PACKAGE_URL="${DEFAULT_QQ_PACKAGE_URL:-https://github.com/Xiu-Tian/qqai/releases/download/v1.0/QQ-3.2.32-52194-linux-x64.tar.gz}"
 
 fetch() {
   url="$1"
@@ -41,7 +41,8 @@ if [ ! -f "$SRC_TGZ" ]; then
   fi
 
   # 3) 内置默认直链：从本仓库 Release 拉
-  if [ "$DOWNLOADED" = "0" ] && [ -n "$DEFAULT_QQ_PACKAGE_URL" ]; then
+  if [ "$DOWNLOADED" = "0" ] && [ -n "$DEFAULT_QQ_PACKAGE_URL" ] \
+     && [ "$DEFAULT_QQ_PACKAGE_URL" != "__QQ_PACKAGE_URL_PLACEHOLDER__" ]; then
     echo "本地没有 QQ 包，尝试从默认地址自动下载（254MB，视网速需要几分钟）"
     if fetch "$DEFAULT_QQ_PACKAGE_URL"; then DOWNLOADED=1; else rm -f "$SRC_TGZ"; fi
   fi
