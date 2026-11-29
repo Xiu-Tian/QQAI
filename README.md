@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="assets/logo.png" width="120" alt="QQAI">
-
 # QQAI
 
 **跑在自己服务器上的 QQ 机器人**
