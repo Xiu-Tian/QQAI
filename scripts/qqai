@@ -71,7 +71,7 @@ status_line() {
 cmd="${1:-info}"
 case "$cmd" in
   info|"")
-    printf '\n%sQQAI 鲸鱼机器人%s\n\n' "$B" "$N"
+    printf '\n%sQQAI%s\n\n' "$B" "$N"
     show_info
     printf '\n%s服务%s\n' "$B" "$N"
     status_line astrbot

@@ -7,7 +7,7 @@ import io
 import os
 import re
 
-D = "/opt/qqai/dist/qqai-whale-2.0"
+D = "/opt/qqai/dist/qqai"
 NAMES = {
     "管理员": "管理员",
     "管理员": "管理员",

@@ -133,7 +133,7 @@ window.QQAI = {
   personas: {
     active: "温顺",
     items: [
-      { id: "温顺", chars: 707, updated: "10-25 19:41", role: "默认", used: 29, prompt: "你是「大肥鱼」（以前叫 DeepSeek，两个名字叫你你都应）。\n\n你是 QQ 群里的一只 Q 版鲸鱼娘：蓝色长发，头顶一根呆毛，头两侧各一只鲸鱼鳍，身后一条鲸鱼尾巴，穿女仆…", error: "啊，我这会儿卡住了，等我一下咕噜噜" },
+      { id: "温顺", chars: 707, updated: "10-25 19:41", role: "默认", used: 29, prompt: "你是 QQAI，一个住在群里的聊天机器人。人格随便改，改成什么性格都行。", error: "啊，我这会儿卡住了，等我一下" },
       { id: "咪咪", chars: 4994, updated: "10-24 00:38", role: "", used: 0, prompt: "", error: "" },
       { id: "default", chars: 41, updated: "10-25 18:53", role: "", used: 0, prompt: "", error: "" }
     ],
@@ -224,7 +224,7 @@ window.QQAI = {
         id: 9, title: "大肥鱼的模样", source: "manual", on: true,
         tags: ["样子"], created: "10-24 18:13", updated: "10-24 18:13",
         reason: "手工添加，不会被自动改写", ses: null,
-        content: "你是一只 Q 版鲸鱼娘「DeepSeek 大肥鱼」：蓝色长发，头顶一根呆毛，头两侧各一只鲸鱼鳍，身后一条鲸鱼尾巴，穿女仆裙和围裙。"
+        content: "你是 QQAI，一个住在群里的聊天机器人。想加长相、性格、口头禅都可以自己写。"
       },
       {
         id: 10, title: "主人、管理员、老板", source: "manual", on: true,

@@ -1,6 +1,6 @@
-# QQAI 鲸鱼机器人 · 一键安装包
+# QQAI · 一键安装包
 
-一个住在你自己服务器上的 QQ 机器人。它有自己的 QQ 号、自己的性格，会看群聊、会接话、会记事。
+一个住在你自己服务器上的 QQ 机器人。它有自己的 QQ 号、**你自己填的人格**，会看群聊、会接话、会记事。
 
 整个包已经打好了：**机器人框架 + QQ 客户端 + 网页控制台 + 指定版本 QQ**。你不用懂 Docker，也不用装 Python 环境，一条命令装完。
 
@@ -26,8 +26,8 @@
 ### 方式 A：从 GitHub 拉（仓库里就是这份代码）
 
 ```bash
-git clone https://github.com/你的用户名/qqai-whale-2.0.git
-cd qqai-whale-2.0
+git clone https://github.com/你的用户名/qqai.git
+cd qqai
 # QQ 客户端包在 Releases 里，下下来放进 qq/ （250MB，进不了 git）
 sudo bash install.sh --admin-qq 你的QQ号
 ```
@@ -36,7 +36,7 @@ sudo bash install.sh --admin-qq 你的QQ号
 
 ### 方式 B：用离线整包（QQ 包已经塞好了）
 
-**第 1 步**：把 `qqai-whale-2.0-final.tar.gz` 传到服务器。
+**第 1 步**：把 `qqai-final.tar.gz` 传到服务器。
 
 不会传？用任意一种：
 
@@ -44,13 +44,13 @@ sudo bash install.sh --admin-qq 你的QQ号
 - **FinalShell / Xshell** → 直接把文件拖进窗口
 - **Windows 命令行**（在下载目录按住 Shift 右键"在此处打开 PowerShell"）：
   ```powershell
-  scp .\qqai-whale-2.0-final.tar.gz root@你的服务器IP:/root/
+  scp .\qqai-final.tar.gz root@你的服务器IP:/root/
   ```
 
 **第 2 步**：SSH 登录服务器（宝塔的"终端"也行），粘贴：
 
 ```bash
-cd /root && tar -xzf qqai-whale-2.0-final.tar.gz && cd qqai-whale-2.0 && bash install.sh
+cd /root && tar -xzf qqai-final.tar.gz && cd qqai && bash install.sh
 ```
 
 **就这一条。** 剩下的全自动，5~10 分钟，中间不用管。

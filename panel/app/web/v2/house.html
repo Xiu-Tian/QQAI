@@ -9,7 +9,7 @@ window.__THIRD_UIDS=[];</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#e9e0d4">
 <link rel="icon" href="data:,">
-<title>她的家 · 大肥鱼的小屋</title>
+<title>她的家 · QQAI 的房间</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{width:100%;height:100%;overflow:hidden;background:#efe7db;
@@ -196,7 +196,7 @@ window.__THIRD_UIDS=[];</script>
           <circle cx="9" cy="13" r="1.15" fill="#fff"/>
         </svg>
       </span>
-      <div class="txt"><b>她的家</b><i id="envLine">大肥鱼的小房间</i></div>
+      <div class="txt"><b>她的家</b><i id="envLine">QQAI 的小房间</i></div>
     </div>
     <div class="tools">
       <button class="tb" id="btnDay" title="切换昼 / 夜">
@@ -2516,7 +2516,7 @@ function toggleDoor() {
   });
   // 石砌墙脚 / 奶油腰线 / 后窗花箱：移入多房间系统按房间生成（buildRoomShell / buildWall），
   // 静态版删除 —— 否则主屋调整大小后外墙装饰会悬空错位
-  // 外墙门牌（木牌 + 手写体「大肥鱼的家」）
+  // 外墙门牌（木牌 + 手写体「她的家」）
   {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 128;
@@ -2526,7 +2526,7 @@ function toggleDoor() {
     ctx.fillStyle = "#fdf3e0";
     ctx.font = "bold 40px 'PingFang SC','Microsoft YaHei',sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("大肥鱼的家", 128, 66);
+    ctx.fillText("她的家", 128, 60);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), new THREE.MeshBasicMaterial({ map: tex }));
