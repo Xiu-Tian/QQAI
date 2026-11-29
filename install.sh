@@ -523,28 +523,27 @@ else
 fi
 
 cat > "$DIR/安装结果.txt" <<EOF
-============================================================
- QQAI —— 安装结果
- 装于 $(date '+%Y-%m-%d %H:%M')
-============================================================
+QQAI 安装结果
+装于 $(date '+%Y-%m-%d %H:%M')
+------------------------------------------------------------
 
-【控制台】 ${PANEL_URL}
+控制台  ${PANEL_URL}
            账号  admin
            口令  ${PANEL_PASS}
 
-【扫码页】 ${VNC_URL}
+扫码页  ${VNC_URL}
            密码  ${VNC_PW}
            （里面是一台虚拟桌面，手机打开，用 QQ 扫码登录）
 
-【AstrBot 原生后台】 http://127.0.0.1:6185  （只在本机，一般用不到）
+AstrBot 后台  http://127.0.0.1:6185  只在本机，一般用不到
            账号  astrbot
            口令  ${ASTR_PW}
 
-------------------------------------------------------------
- 下一步三步：
- 1. 打开「扫码页」，用要当机器人的那个 QQ 扫码登录
- 2. 打开「控制台」→ 模型接入 → 填 API 地址和 Key → 测连通 → 设为默认
- 3. 控制台 → 人格 → 里面已有一张「温顺」，按你的口味改
+
+ 接下来三步：
+ 1. 打开扫码页，用要当机器人的那个 QQ 扫码登录
+ 2. 打开控制台，进模型接入，填 API 地址和 Key，测连通后设为默认
+ 3. 进人格，里面有一张默认卡，按你的口味改
 
  常用命令（SSH 里直接敲）：
    qqai            看状态和地址口令
@@ -553,30 +552,28 @@ cat > "$DIR/安装结果.txt" <<EOF
    qqai doctor     出问题了跑这个
    qqai pass       重设控制台口令
 
- 安装目录 ${DIR}
- 安装日志 ${LOG}
-============================================================
+安装目录 ${DIR}
+安装日志 ${LOG}
 EOF
 chmod 600 "$DIR/安装结果.txt"
 
 END_TS=$(date +%s)
 COST=$(( (END_TS - START_TS) / 60 ))
 
-printf '\n%s╔══════════════════════════════════════════════════════════╗%s\n' "$G" "$N"
-printf '%s║%s  %s装好了！%s 用时约 %s 分钟\n' "$G" "$N" "$B" "$N" "$COST"
-printf '%s╚══════════════════════════════════════════════════════════╝%s\n\n' "$G" "$N"
-printf '  %s控制台%s   %s%s%s\n' "$B" "$N" "$C" "$PANEL_URL" "$N"
-printf '           账号 %sadmin%s   口令 %s%s%s\n' "$B" "$N" "$B" "$PANEL_PASS" "$N"
-printf '\n'
-printf '  %s扫码页%s   %s%s%s\n' "$B" "$N" "$C" "$VNC_URL" "$N"
-printf '           密码 %s%s%s\n' "$B" "$VNC_PW" "$N"
-printf '\n'
-printf '  %s接下来%s   1) 扫码页登录 QQ   2) 控制台填模型 API   3) 改人格卡\n' "$B" "$N"
-printf '\n'
-printf '  打不开？先看这两条：\n'
-printf '    · 云服务器要去控制台的安全组里放行 %s 和 %s 端口\n' "$PANEL_PORT" "$VNC_PORT"
-printf '    · 在服务器上自查：curl -I http://127.0.0.1:%s/v2/\n' "$PANEL_PORT"
-printf '\n'
-printf '  以上信息同时写进了 %s%s/安装结果.txt%s（随时 %sqqai%s 再看一遍）\n' "$B" "$DIR" "$N" "$B" "$N"
-printf '\n'
+printf '\n%s装好了%s，用时约 %s 分钟。\n\n' "$B" "$N" "$COST"
+printf '  控制台    %s\n' "$PANEL_URL"
+printf '            账号 admin   口令 %s\n\n' "$PANEL_PASS"
+printf '  扫码页    %s\n' "$VNC_URL"
+printf '            密码 %s\n\n' "$VNC_PW"
+printf '接下来三步：\n'
+printf '  1. 打开扫码页，用要当机器人的那个 QQ 扫码登录\n'
+printf '  2. 打开控制台，进模型接入，填 API 地址和 Key，测连通后设为默认\n'
+printf '  3. 进人格，里面有一张默认卡，按你的口味改\n\n'
+printf '打不开的话，九成是安全组没放行端口：\n'
+printf '  阿里云  控制台 → 云服务器ECS → 实例 → 安全组 → 配置规则 → 手动添加\n'
+printf '  腾讯云  控制台 → 云服务器CVM → 实例 → 更多 → 安全组 → 入站规则 → 添加\n'
+printf '  华为云  控制台 → 弹性云服务器ECS → 安全组 → 入方向规则 → 添加\n'
+printf '  要放行 TCP %s 和 TCP %s，来源 0.0.0.0/0\n\n' "$PANEL_PORT" "$VNC_PORT"
+printf '  本机自查：curl -I http://127.0.0.1:%s/v2/\n\n' "$PANEL_PORT"
+printf '这些信息也写进了 %s/安装结果.txt，随时敲 qqai 再看一遍。\n\n' "$DIR"
 exit 0
