@@ -18,12 +18,12 @@ du -sh .
 在 GitHub 上新建一个空仓库（不要勾 README / .gitignore），然后：
 
 ```bash
-cd qqai
+cd qqai-whale-2.0
 git init
 git add .
 git commit -m "QQAI 2.0：一键部署包"
 git branch -M main
-git remote add origin https://github.com/你的用户名/qqai.git
+git remote add origin https://github.com/你的用户名/qqai-whale-2.0.git
 git push -u origin main
 ```
 
@@ -41,8 +41,8 @@ git push -u origin main
 ## 别人怎么装
 
 ```bash
-git clone https://github.com/你的用户名/qqai.git
-cd qqai
+git clone https://github.com/你的用户名/qqai-whale-2.0.git
+cd qqai-whale-2.0
 # 把 QQ 包放进 qq/ （从 Release 下）
 sudo bash install.sh --admin-qq 你的QQ号
 ```
