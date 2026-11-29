@@ -3627,8 +3627,11 @@ def _context_char_budget() -> int:
     return chars
 
 
-_OTHER_BOT_IDS = {"3781320901"}  # 默认值：大肥鱼（可爱版）
-_OTHER_BOT_NAMES = ("大肥鱼（可爱版", "可爱版")
+# 群里其他机器人的 QQ 号 / 名字关键词。默认留空，由 reply.json 的
+# other_bots 段配置（面板里可以填）。留空时程序走第 4 条兜底规则：
+# 昵称里带 bot / 机器人 / 助手 的，且 QQ 号不是自己，就当别家机器人处理。
+_OTHER_BOT_IDS = set()
+_OTHER_BOT_NAMES = tuple()
 _OTHER_BOT_CACHE = {"at": 0.0, "ids": set(), "names": tuple()}
 
 
@@ -3681,14 +3684,66 @@ def _owner_qq() -> str:
     return qq
 
 
-def _is_other_bot(sender_id: str, sender_name: str = "", card: str = "") -> bool:
-    """这个发送者是群里另一只 bot 吗（按 QQ 号，或按昵称/群名片关键词）。"""
-    ids, names = _other_bots_cfg()
+_OTHER_BOT_SEEN = {}   # 见过的疑似别家机器人：QQ号 -> 昵称（只用于日志排查）
+
+
+def _is_self_id(sid: str, self_id: str = "") -> bool:
+    """这个 QQ 号是不是本机自己。
+
+    认「自己」只认 QQ 号，不认名字——名字可以改、可以和别家重名，号不会。
+    self_id 拿不到就返回 False：宁可不当成自己，也别把别家机器人的话
+    认成自己说的。
+    """
+    a = str(sid or "").strip()
+    b = str(self_id or "").strip()
+    if not a or not b:
+        return False
+    return a == b
+
+
+def _is_other_bot(sender_id: str, sender_name: str = "", card: str = "",
+                  self_id: str = "") -> bool:
+    """这个发送者是群里另一只 bot 吗。
+
+    判定顺序（先按 QQ 号，再按名字）：
+      1. 自己发的 -> False。先排掉，避免把自己的话当成别家 bot 的，
+         也避免别家 bot 的话被当成自己的。
+      2. QQ 号命中 other_bots.ids -> True。最可靠，配置一次永久有效。
+      3. 名字/群名片命中 other_bots.name_keywords -> True。兜底。
+      4. 昵称里带通用机器人字眼（bot / 机器人 / 助手 / assistant）-> True。
+    """
     sid = str(sender_id or "").strip()
+
+    # 1) 先排自己：QQ 号一致永远是「我」，不管叫什么名字
+    if sid and _is_self_id(sid, self_id):
+        return False
+
+    ids, names = _other_bots_cfg()
+
+    # 2) 号在名单里，最硬的证据
     if sid and sid in ids:
         return True
-    blob = f"{sender_name or ''} {card or ''}"
-    return any(n and n in blob for n in names)
+
+    name_s = str(sender_name or "").strip()
+    card_s = str(card or "").strip()
+    blob = f"{name_s} {card_s}"
+
+    # 3) 配置里的名字关键词
+    for kw in names:
+        if kw and kw in blob:
+            if sid:
+                _OTHER_BOT_SEEN[sid] = name_s or card_s
+            return True
+
+    # 4) 兜底：通用机器人字眼，只在确认不是自己之后才走这里
+    low = blob.lower()
+    for kw in ("bot", "机器人", "助手", "assistant"):
+        if kw in low:
+            if sid:
+                _OTHER_BOT_SEEN[sid] = name_s or card_s
+            return True
+
+    return False
 
 
 # 每群最近几条消息的发送者：判断「这会儿是不是另一只 bot 在跟人聊」
@@ -4065,7 +4120,12 @@ class AutoSpeakFilter(filter.CustomFilter):
                     _note_group_sender(
                         _gid0,
                         _sid0,
-                        _is_other_bot(_sid0, str(event.get_sender_name() or "")),
+                        _is_other_bot(
+                            _sid0,
+                            str(event.get_sender_name() or ""),
+                            "",
+                            str(event.get_self_id() or ""),
+                        ),
                     )
             except Exception:
                 pass
@@ -4083,7 +4143,10 @@ class AutoSpeakFilter(filter.CustomFilter):
             except Exception:
                 _sender_qq = ""
             if _sender_qq and _is_other_bot(
-                _sender_qq, str(event.get_sender_name() or "")
+                _sender_qq,
+                str(event.get_sender_name() or ""),
+                "",
+                str(event.get_self_id() or ""),
             ):
                 return False
             umo = str(getattr(event, "unified_msg_origin", "") or "")
@@ -7150,7 +7213,9 @@ class QQAIControlMemory(Star):
             gid = umo.split("GroupMessage:", 1)[-1].strip()
             name = sender_name or "该成员"
             lines.append(f"当前所在群：群号 {gid}。")
-            if sender_id and _is_other_bot(sender_id, sender_name):
+            if sender_id and _is_other_bot(
+                sender_id, sender_name, "", str(event.get_self_id() or "")
+            ):
                 lines.append(
                     f"当前发言者是群里另一个机器人「{name}」（QQ号 {sender_id}），"
                     "不是你、也不是人类，别把它的话当群友提问来回答。"
