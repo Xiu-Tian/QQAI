@@ -15,7 +15,7 @@ SRC_TGZ="$PKG/qq/QQ-3.2.32-52194-linux-x64.tar.gz"
 PIN="3.2.32-52194"
 
 # 内置默认下载地址（改仓库地址时同步改这一行）
-DEFAULT_QQ_PACKAGE_URL="${DEFAULT_QQ_PACKAGE_URL:-https://github.com/Xiu-Tian/qqai/releases/download/v1.0/QQ-3.2.32-52194-linux-x64.tar.gz}"
+DEFAULT_QQ_PACKAGE_URL="${DEFAULT_QQ_PACKAGE_URL:-https://github.com/Xiu-Tian/QQAI/releases/download/v1.0/QQ-3.2.32-52194-linux-x64.tar.gz}"
 
 fetch() {
   url="$1"

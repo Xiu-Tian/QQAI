@@ -29,8 +29,8 @@ ARM 的机器装不了，QQ 客户端只有 x86_64 版本，甲骨文那批免�
 从 GitHub 拉是最省事的方式：
 
 ```bash
-git clone https://github.com/Xiu-Tian/qqai.git
-cd qqai
+git clone https://github.com/Xiu-Tian/QQAI.git
+cd QQAI
 sudo bash install.sh --admin-qq 你的QQ号
 ```
 
